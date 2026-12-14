@@ -92,7 +92,8 @@
       ${palOn() ? `<h2>Чек в Paloma</h2>
       <div class="card"><p class="muted small" style="margin-top:0">Пробейте заказ в Paloma как обычно, затем выберите его здесь.
         Кэшбэк начислится сам, когда чек закроют в Paloma.</p>
-        <button class="btn brand" style="margin-top:10px" onclick="K.palList()">🧾 Выбрать открытый чек</button></div>
+        ${c.by_qr || manualOk() ? '<button class="btn brand" style="margin-top:10px" onclick="K.palList()">🧾 Выбрать открытый чек</button>'
+          : '<div class="bonus-note" style="background:#FFF6DA;margin-top:10px">Клиент найден по номеру. Чтобы привязать чек, отсканируйте QR из его приложения.</div>'}</div>
       ${manualOk() ? '<p class="muted small" style="margin:10px 4px 0">Если чека нет в списке — проведите покупку вручную:</p>' : ''}` : ''}
       ${manualOk() ? `<h2>Покупка в ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h2>
       <div class="card">
