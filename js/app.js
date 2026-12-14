@@ -80,6 +80,7 @@
     S.profileDone = me.profile_done; S.balance = me.balance; S.spent = me.spent; S.opened = me.opened_level;
     S.live = { cashback: me.cashback, chest: me.chest_ready, left: me.left_to_next, code: me.client_code, ref: me.ref_code,
       bday: me.birthday_cashback || 0, bdayUntil: me.birthday_until || null, boost: me.boost || null, lvlcb: me.cashback_level || 0,
+      qrSecret: me.qr_secret || '', qrStep: me.qr_step || 30,
       welcomeLeft: me.welcome_left || 0, levelUntil: me.level_until || null, renewLeft: me.renew_left || 0, renewVisits: me.renew_visits || 0,
       challenges: challengesLive };
     // история — по журналу бонусов: покупки и все прочие начисления (профиль, друг, челлендж, подарок, от клуба)
@@ -312,6 +313,23 @@
   function bar(title, fallback) { return `<div class="bar"><button class="back" onclick="A.back('${fallback || 'home'}')" aria-label="Назад">${ic('left')}</button><h1>${title}</h1></div>`; }
   function phoneMask(p) { return p ? `+7 ${p.slice(0, 3)} ••• ${p.slice(6, 8)} ${p.slice(8, 10)}` : ''; }
   function clientCode() { if (LIVE && S.live) return S.live.code; const p = (S.user && S.user.phone) || '0000000000'; return 'C' + p.slice(2, 10); }
+  // Меняющийся QR (сервер: app/qr.py): из секрета клиента каждые 30 секунд считаем 6 цифр, как одноразовые коды банков
+  // (HMAC-SHA256 от номера 30-секундного окна). Работает без интернета. В QR — «C12345678-483920». По снимку экрана
+  // бонусы не потратить: через минуту код уже не примут. Без секрета (демо, старая сессия) — постоянный код, по нему касса только начисляет.
+  let qrKey = null, qrKeyFor = '';
+  async function qrCode() {
+    const secret = LIVE && S.live && S.live.qrSecret, step = (S.live && S.live.qrStep) || 30;
+    const counter = Math.floor(Date.now() / 1000 / step);
+    if (!secret || !(window.crypto && crypto.subtle)) return { text: clientCode(), left: 0, step };
+    if (qrKeyFor !== secret) {
+      const raw = new Uint8Array(secret.match(/../g).map(h => parseInt(h, 16)));
+      qrKey = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); qrKeyFor = secret;
+    }
+    const msg = new DataView(new ArrayBuffer(8)); msg.setUint32(0, Math.floor(counter / 2 ** 32)); msg.setUint32(4, counter >>> 0);
+    const mac = new Uint8Array(await crypto.subtle.sign('HMAC', qrKey, msg.buffer)), o = mac[31] & 15;
+    const n = ((mac[o] & 127) << 24 | mac[o + 1] << 16 | mac[o + 2] << 8 | mac[o + 3]) % 1000000;
+    return { text: clientCode() + '-' + String(n).padStart(6, '0'), left: step - (Date.now() / 1000) % step, step, counter };
+  }
   // Ссылка-приглашение: через бота клуба (если он настроен на сервере), иначе — на сайт
   function inviteLink() {
     const bot = srvCfg && srvCfg.bot_username;
@@ -897,9 +915,19 @@
     showQR() {
       const m = modal(`<button class="close" onclick="A.close()" aria-label="Закрыть">${ic('x')}</button><div style="text-align:center"><h3>Ваш QR-код</h3>
         <p>Покажите кассиру в WeDrink или DearBox — бонусы начислятся после оплаты.</p>
-        <div class="qr" id="qrc"></div><div class="code">${clientCode()}</div>
+        <div class="qr" id="qrc"></div><div class="code" id="qrt">${clientCode()}</div>
+        <div class="qr-timer" id="qrbar" hidden><i></i></div>
+        <p class="small" id="qrnote" hidden>Код меняется каждые 30 секунд — по снимку экрана бонусы не потратить.</p>
         <p class="small">Баланс: <b style="color:var(--ink)">${fmt(S.balance)} бонусов</b> · кэшбэк ${cashbackNow()}%</p></div>`);
-      drawQR(m.querySelector('#qrc'), clientCode());
+      let shown = null;
+      const tick = async () => {
+        if (!document.body.contains(m)) { clearInterval(timer); return; }
+        const q = await qrCode();
+        if (q.text !== shown) { shown = q.text; drawQR(m.querySelector('#qrc'), q.text); m.querySelector('#qrt').textContent = q.text; }
+        const bar = m.querySelector('#qrbar');
+        if (q.left) { bar.hidden = false; m.querySelector('#qrnote').hidden = false; bar.firstChild.style.width = (q.left / q.step * 100) + '%'; }
+      };
+      const timer = setInterval(tick, 1000); tick();
       try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
     },
     close: closeModal,

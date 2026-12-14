@@ -36,6 +36,10 @@
         // 422 — сервер не принял введённые данные (например, слишком большая сумма чека)
         const msg = res.status === 422 && data.fields ? 'Проверьте введённые данные: сумма чека — до 1 000 000 ₸, поля без лишних символов'
           : typeof data.detail === 'string' ? data.detail : 'Ошибка сервера (' + res.status + ')';
+        // Личный вход закончился (30 дней), выключен или сменили пароль — на экран входа
+        if (res.status === 403 && Staff.key().startsWith('st_') && /Вход закончился/.test(msg)) {
+          store.set('club:staffkey', ''); store.set('club:staffrole', ''); location.reload();
+        }
         const err = new Error(msg);
         err.status = res.status; throw err;
       }
@@ -75,18 +79,37 @@
     },
     close() { const m = document.getElementById('modal'); if (m) m.remove(); if (Staff._stopScan) Staff._stopScan(); },
 
-    // Экран входа сотрудника: адрес сервера + ключ. role — 'cashier' (кассир или владелец) или 'owner'
-    loginView(title, role) {
+    // Экран входа сотрудника: личный логин и пароль (решение 14.12.2026) или, как запасной вход, ключ доступа из .env.
+    // role — 'cashier' (касса: кассир, администратор или владелец) или 'owner' (админка: администратор или владелец)
+    loginView(title, role, byKey) {
+      const url = `<div class="field"${window.CLUB_API && !byKey ? ' hidden' : ''}><label>Адрес сервера клуба</label><input class="input" id="apiUrl" placeholder="https://api.…" value="${Staff.esc(Staff.apiBase())}"></div>`;
       return `<div class="auth">
         <img class="logo" src="icons/icon-512.png" alt="Bubble Club">
         <h1>${title}</h1>
-        <p class="lead">Введите ключ доступа — его выдаёт владелец. Ключ сохранится на этом устройстве.</p>
-        <div class="field"><label>Адрес сервера клуба</label><input class="input" id="apiUrl" placeholder="https://api.…" value="${Staff.esc(Staff.apiBase())}"></div>
-        <div class="field"><label>Ключ доступа</label><input class="input" id="staffKey" type="password" autocomplete="off" placeholder="••••••••"></div>
+        ${byKey ? `<p class="lead">Запасной вход по ключу доступа из настроек сервера.</p>${url}
+        <div class="field"><label>Ключ доступа</label><input class="input" id="staffKey" type="password" autocomplete="off" placeholder="••••••••" onkeydown="if(event.key==='Enter')Staff.login('${role}')"></div>`
+        : `<p class="lead">Войдите под своим логином — его выдаёт владелец или администратор. Вход держится 30 дней на этом устройстве.</p>${url}
+        <div class="field"><label>Логин</label><input class="input" id="staffLogin" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <div class="field"><label>Пароль</label><input class="input" id="staffPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')Staff.loginPw('${role}')"></div>`}
         <div class="error" id="err"></div>
         <div class="spacer"></div>
-        <button class="btn main" onclick="Staff.login('${role}')">Войти</button>
+        <button class="btn main" onclick="Staff.${byKey ? 'login' : 'loginPw'}('${role}')">Войти</button>
+        <button class="btn ghost" style="margin-top:8px" onclick="document.getElementById('app').innerHTML=Staff.loginView('${Staff.esc(title)}','${role}',${!byKey})">${byKey ? 'Войти по логину и паролю' : 'Войти по ключу доступа'}</button>
       </div>`;
+    },
+    async loginPw(role) {
+      const url = document.getElementById('apiUrl').value.trim().replace(/\/$/, ''), err = document.getElementById('err');
+      const login = document.getElementById('staffLogin').value.trim(), password = document.getElementById('staffPass').value;
+      if (!url || !login || !password) { err.textContent = 'Введите логин и пароль'; return; }
+      if (url !== (window.CLUB_API || '').replace(/\/$/, '')) store.set('club:api', url);
+      try {
+        const r = await Staff.api('/staff/login', { method: 'POST', body: { login, password } });
+        if (role === 'owner' && r.role !== 'owner') {
+          await fetch(Staff.apiBase() + '/staff/logout', { method: 'POST', headers: { 'X-Admin-Key': r.token } }).catch(() => {});
+          throw new Error('Это вход кассира — в админку пускают администраторов и владельца');
+        }
+        store.set('club:staffkey', r.token); store.set('club:staffrole', r.role); store.set('club:staffname', r.name); location.reload();
+      } catch (e) { err.textContent = e.message; }
     },
     async login(role) {
       const url = document.getElementById('apiUrl').value.trim().replace(/\/$/, ''), key = document.getElementById('staffKey').value.trim();
@@ -100,7 +123,13 @@
         store.set('club:staffrole', who.role); location.reload();
       } catch (e) { store.set('club:staffkey', ''); err.textContent = e.message; }
     },
-    logout() { if (confirm('Выйти на этом устройстве?')) { store.set('club:staffkey', ''); store.set('club:staffrole', ''); location.reload(); } },
+    async logout() {
+      if (!confirm('Выйти на этом устройстве?')) return;
+      const key = Staff.key();
+      if (key.startsWith('st_')) await fetch(Staff.apiBase() + '/staff/logout', { method: 'POST', headers: { 'X-Admin-Key': key } }).catch(() => {});
+      store.set('club:staffkey', ''); store.set('club:staffrole', ''); store.set('club:staffname', ''); location.reload();
+    },
+    name() { return store.get('club:staffname'); },
 
     // Сканер QR камерой (библиотека jsQR). onCode(text) вызывается один раз
     scan(onCode) {

@@ -293,6 +293,9 @@ nav.tabbar button.on { color: var(--ink); } nav.tabbar button.on .i { filter: no
 .close .ico { width: 18px; height: 18px; }
 .qr { width: 228px; height: 228px; margin: 20px auto 8px; display: grid; grid-template-columns: repeat(25, 1fr); padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); }
 .qr i { background: var(--ink); } .qr i.o { background: transparent; }
+/* Полоска времени меняющегося QR: тает за 30 секунд, потом код меняется */
+.qr-timer { width: 228px; height: 4px; margin: 4px auto 0; border-radius: 2px; background: var(--soft); overflow: hidden; }
+.qr-timer i { display: block; height: 100%; background: var(--wd); transition: width 1s linear; }
 .code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight: 500; letter-spacing: .12em; font-size: 18px; }
 .big-e { text-align: center; margin: 8px 0; }
 .big-chest { width: 120px; height: 120px; border-radius: 28px; background: var(--wd-soft); color: var(--wd-ink); margin: 24px auto 8px; display: grid; place-items: center; cursor: pointer; }

@@ -6,6 +6,7 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   let S = null, CH = [], PAL = null;           // настройки, челленджи, подключение Paloma
+  let STAFF = [];                              // сотрудники с личными логинами
   let shell = null;
 
   const KINDS = { visits: 'Количество покупок', spend: 'Сумма покупок, ₸', both_brands: 'Купить в обоих брендах' };
@@ -56,7 +57,8 @@
   }
 
   async function load() {
-    [S, CH, PAL] = await Promise.all([api('/admin/settings'), api('/admin/challenges'), api('/admin/paloma').catch(() => null)]);
+    [S, CH, PAL, STAFF] = await Promise.all([api('/admin/settings'), api('/admin/challenges'), api('/admin/paloma').catch(() => null),
+      api('/admin/staff').catch(() => [])]);
   }
 
   // Карточка «Касса Paloma»: кабинеты (у WeDrink и DearBox — свои), бренды точек, сверка
@@ -146,21 +148,32 @@
           <p class="muted small" style="margin-top:6px">Заменяет меню здесь на меню из приложения целиком (сейчас — по PDF-меню 14.12.2026): названия, цены, фото, разделы.</p>` : ''}`, '')}
       ${card('Ссылки и QR для приглашений', '<p class="muted small" style="margin-top:8px">Своя ссылка и плакат с QR для каждой точки и канала (Instagram, касса, столы). Откуда пришли гости — «Сводка» → «Источники».</p>', `<button class="chipbtn" onclick="AdmQR.open()">Создать</button>`)}
       ${card('Касса Paloma', palomaBody(), '')}
+      ${card('Сотрудники', `<p class="muted small" style="margin-top:8px">У каждого свой логин и пароль: в журнале видно, кто что сделал.
+          Кассир — только касса. Администратор — всё, как владелец.</p>
+          <div class="list">${STAFF.length ? STAFF.map(u => `<div class="r tappable" onclick="AdmSet.staff(${u.id})"><div class="grow">${esc(u.name)} <span class="muted small">· ${esc(u.login)}</span>
+            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир'}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}</div></div><div class="go">›</div></div>`).join('')
+            : '<p class="muted small">Пока никого: кассиры входят общим ключом кассы.</p>'}</div>`, `<button class="chipbtn" onclick="AdmSet.staff(0)">+ Добавить</button>`)}
+      ${card('Ручной ввод покупок', `<p class="muted small" style="margin-top:8px">${S.manual_purchases === false
+          ? 'Выключен: кассиры проводят покупки только через чек Paloma. Администраторы и владелец могут вводить вручную.'
+          : 'Включён: кассир может вписать номер чека и сумму сам. Выключите, когда покупки пойдут через Paloma, — так никто не проведёт выдуманную покупку.'}</p>`,
+          `<button class="chipbtn" onclick="AdmSet.manual(${S.manual_purchases === false})">${S.manual_purchases === false ? 'Включить' : 'Выключить'}</button>`)}
       ${card('Журнал действий', '<p class="muted small" style="margin-top:8px">Кто и когда начислял, делал возвраты, выдавал подарки и менял настройки.</p>', `<button class="chipbtn" onclick="AdmSet.log()">Открыть</button>`)}
       <div style="height:10px"></div>`);
   }
   const ACTIONS = { purchase: '🧾 Покупка', refund: '↩️ Возврат', gift_redeem: '🎁 Выдан подарок', chat_reply: '💬 Ответ клиенту',
     settings: '⚙️ Настройки', challenge_create: '🏆 Новый челлендж', challenge_update: '🏆 Изменён челлендж',
     challenge_delete: '🏆 Удалён челлендж', manual_bonus: '✍️ Бонусы вручную', birthday: '🎂 Исправлена дата рождения', paloma_connect: '🔌 Paloma подключена',
-    paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан' };
+    paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан',
+    staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник' };
   function logLine(r) {
-    const d = r.details || {}, who = r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
+    const d = r.details || {}, who = r.actor ? esc(r.actor) : r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
     const what = r.action === 'purchase' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸${d.bonus_used ? ' · −' + fmt(d.bonus_used) + ' б.' : ''} · +${fmt(d.cashback)} б.`
       : r.action === 'refund' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸`
       : r.action === 'gift_redeem' ? esc(d.title)
       : r.action === 'paloma_link' ? `чек ${esc(d.number || d.order)}${d.bonus ? ' · −' + fmt(d.bonus) + ' б.' : ''}`
       : r.action === 'manual_bonus' ? `${d.amount > 0 ? '+' : ''}${fmt(d.amount)} · ${esc(d.reason)}`
       : r.action === 'settings' ? esc((d.keys || []).join(', '))
+      : r.action === 'staff_create' || r.action === 'staff_update' ? esc(d.login) + (d.active === false ? ' · выключен' : d.active ? ' · включён' : '') + (d.password ? ' · новый пароль' : '')
       : esc(d.title || '');
     return `<div class="r"><div class="grow">${ACTIONS[r.action] || esc(r.action)}<div class="w">${Staff.when(r.at)} · ${who}${what ? ' · ' + what : ''}</div></div></div>`;
   }
@@ -427,6 +440,49 @@
       if (!confirm('Убрать кабинет из списка? Уже начисленные бонусы и покупки останутся.')) return;
       try { PAL = await api('/admin/paloma/disconnect', { method: 'POST', body: { id, forget: true } }); toast('Убран'); view(); }
       catch (e) { toast(e.message); }
+    },
+    // Сотрудник: id 0 — новый. Пароль показываем владельцу один раз при сохранении — дальше его знает только сотрудник
+    staff(id) {
+      const u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier', active: true };
+      const sel = `<select class="mini" id="stRole"><option value="cashier"${u.role === 'cashier' ? ' selected' : ''}>Кассир — только касса</option>
+        <option value="admin"${u.role === 'admin' ? ' selected' : ''}>Администратор — всё, как владелец</option></select>`;
+      modal(`<h3>${u.id ? 'Сотрудник' : 'Новый сотрудник'}</h3>
+        ${lbl('Имя — его видно в журнале и на кассе')}${inp('stName', u.name, 'text', 'maxlength="60" placeholder="например, Айгерим"')}
+        ${u.id ? `<p class="muted small" style="margin-top:10px">Логин: <b>${esc(u.login)}</b></p>`
+          : lbl('Логин — латиницей, без пробелов') + inp('stLogin', '', 'text', 'maxlength="32" autocapitalize="none" placeholder="например, aigerim"')}
+        ${lbl('Роль')}${sel}
+        ${lbl(u.id ? 'Новый пароль — оставьте пустым, чтобы не менять' : 'Пароль — не меньше 8 символов')}
+        <div style="display:flex;gap:8px">${inp('stPass', '', 'text', 'maxlength="128" autocomplete="new-password"')}<button class="chipbtn" onclick="AdmSet.genPass()">Придумать</button></div>
+        ${u.id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="stActive"${u.active ? ' checked' : ''}> Может входить</label>
+          <p class="muted small">Выключите, если сотрудник уволился: его входы сразу закроются. Смена роли или пароля тоже закрывает его входы.</p>` : ''}
+        ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}`);
+    },
+    genPass() {
+      const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
+      $('#stPass').value = Array.from(rnd, n => abc[n % abc.length]).join('');
+    },
+    async saveStaff(id) {
+      const name = val('stName'), password = ($('#stPass') || {}).value || '', role = $('#stRole').value, login = id ? '' : val('stLogin').toLowerCase();
+      try {
+        if (!name) throw new Error('Впишите имя');
+        if (id) {
+          const body = { name, role, active: $('#stActive').checked };
+          if (password) body.password = password;
+          await api('/admin/staff/' + id, { method: 'PUT', body });
+        } else {
+          await api('/admin/staff', { method: 'POST', body: { login, name, role, password } });
+        }
+        STAFF = await api('/admin/staff'); Staff.close(); view();
+        if (password) modal(`<h3>Передайте сотруднику</h3><p>Логин и пароль для входа на странице ${role === 'admin' ? 'админки' : 'кассы'}.
+          Пароль больше нигде не показывается.</p>
+          <div class="card" style="margin-top:10px;font-size:18px">Логин: <b>${esc(id ? STAFF.find(x => x.id === id).login : login)}</b><br>Пароль: <b class="code">${esc(password)}</b></div>
+          <button class="btn main" style="margin-top:16px" onclick="Staff.close()">Готово</button>`);
+        else toast('Сохранено');
+      } catch (e) { showErr(e); }
+    },
+    async manual(on) {
+      if (!on && !confirm('Выключить ручной ввод покупок? Кассиры смогут проводить покупки только через чек Paloma.')) return;
+      await save({ manual_purchases: on });
     },
     async log() {
       try {

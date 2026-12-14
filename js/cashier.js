@@ -11,6 +11,10 @@
 
   if (!Staff.key()) { app.innerHTML = Staff.loginView('Касса клуба', 'cashier'); return; }
   api('/admin/paloma').then(r => { PAL = r; if (client) showClient(); }).catch(() => {});
+  // Кто вошёл и можно ли вводить покупку вручную (владелец выключает, когда чеки идут из Paloma)
+  let ME = { role: store.get('club:staffrole') || 'cashier', name: Staff.name(), manual_purchases: true };
+  api('/admin/whoami').then(r => { ME = r; if (client) showClient(); else if (view === 'home') home(); }).catch(() => {});
+  const manualOk = () => ME.manual_purchases || ME.role === 'owner';
   const palOn = () => PAL && PAL.connected && PAL.open_checks;
 
   // Нижнее меню как в приложении клиента: касса (клиент и чек), подарки, последние покупки
@@ -19,7 +23,7 @@
   function shell(body, title) {
     app.className = 'app with-nav';
     app.innerHTML = `
-      <div class="bar"><h1 style="padding-left:8px">${title || 'Касса клуба'}</h1>
+      <div class="bar"><h1 style="padding-left:8px">${title || 'Касса клуба'}${ME.name ? `<span class="muted small" style="display:block;font-weight:500">${esc(ME.name)}</span>` : ''}</h1>
         <button class="icon-btn" onclick="Staff.logout()" title="Выйти" aria-label="Выйти">${Staff.ic('logout')}</button></div>
       <div class="pad">
         <div class="tabs"><button class="wd ${brand === 'wd' ? 'on' : ''}" onclick="K.brand('wd')">WeDrink</button>
@@ -89,8 +93,8 @@
       <div class="card"><p class="muted small" style="margin-top:0">Пробейте заказ в Paloma как обычно, затем выберите его здесь.
         Кэшбэк начислится сам, когда чек закроют в Paloma.</p>
         <button class="btn brand" style="margin-top:10px" onclick="K.palList()">🧾 Выбрать открытый чек</button></div>
-      <p class="muted small" style="margin:10px 4px 0">Если чека нет в списке — проведите покупку вручную:</p>` : ''}
-      <h2>Покупка в ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h2>
+      ${manualOk() ? '<p class="muted small" style="margin:10px 4px 0">Если чека нет в списке — проведите покупку вручную:</p>' : ''}` : ''}
+      ${manualOk() ? `<h2>Покупка в ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h2>
       <div class="card">
         <div class="field" style="margin-top:0"><label>Номер чека</label><input class="input" id="check" placeholder="как на чеке кассы" autocomplete="off"></div>
         <div class="field"><label>Сумма чека, ₸</label><input class="input" id="total" inputmode="numeric" placeholder="0" oninput="K.preview()"></div>
@@ -102,7 +106,8 @@
         <div class="bonus-note" id="pv" style="background:#E3F5F2">Введите сумму чека</div>
         <div class="error" id="err"></div>
         <button class="btn main" style="margin-top:8px" onclick="K.submit()">Провести</button>
-      </div>
+      </div>` : `<div class="bonus-note" style="background:#FFF6DA;margin-top:16px">Ручной ввод покупок выключен владельцем.
+        Пробейте заказ в Paloma и выберите его в «Выбрать открытый чек» — кэшбэк начислится сам.</div>`}
       <button class="btn ghost" style="margin-top:12px" onclick="K.home()">Другой клиент</button>
       <div style="height:20px"></div>`);
   }
@@ -137,7 +142,8 @@
       if (!total) { err.textContent = 'Введите сумму чека'; return; }
       try {
         // По QR — код клиента; по телефону — тот номер, что ввёл кассир (сервер не даст списать по нему бонусы)
-        const who = client.by_qr ? client.client_code : client.lookup;
+        // По свежему QR — разрешение кассы на 10 минут (G…); по телефону или постоянному коду — только начисление
+        const who = client.by_qr ? client.qr_grant : client.lookup;
         const r = await api('/admin/purchases', { method: 'POST', body: { client: who, brand, check_no: check, total, bonus_used: client.by_qr ? bonus : 0 } });
         modal(`<div style="text-align:center"><div style="font-size:64px">✅</div><h3>Проведено</h3>
           <p>Чек ${esc(check)} · ${fmt(total)} ₸${bonus ? ` · списано ${fmt(bonus)} бонусов` : ''}</p>
@@ -158,7 +164,7 @@
           <button class="btn main" style="margin-top:16px" onclick="Staff.close();K.after()">Готово</button></div>`);
       } catch (e) { toast(e.message); }
     },
-    find2() { find(client.client_code); },
+    find2() { find(client.by_qr ? client.qr_grant : client.lookup); },
     after() { client ? K.find2() : K.tab(view); },
     // Paloma: открытые чеки точки этого бренда → кассир выбирает чек клиента
     async palList() {
@@ -194,7 +200,7 @@
         ? `Списать ${fmt(bonus)} бонусов? Затем сделайте в Paloma скидку ${fmt(bonus)} ₸ на чек ${c.number || c.id}.`
         : `Списать ${fmt(bonus)} бонусов и записать оплату в чек ${c.number || c.id}?`)) return;
       try {
-        const r = await api('/admin/paloma/link', { method: 'POST', body: { order_id: c.id, conn: c.conn || null, client: client.by_qr ? client.client_code : client.lookup, bonus } });
+        const r = await api('/admin/paloma/link', { method: 'POST', body: { order_id: c.id, conn: c.conn || null, client: client.by_qr ? client.qr_grant : client.lookup, bonus } });
         modal(`<div style="text-align:center"><div style="font-size:64px">✅</div><h3>Чек ${esc(r.number || r.order_id)} привязан</h3>
           ${r.unconfirmed ? `<div class="gift-box" style="background:#FFF6DA">⚠️ Paloma не ответила, записаны ли бонусы (${fmt(r.bonus)}) в чек.
             Откройте чек в Paloma: если оплаты бонусами там нет — примите полную сумму. Бонусы вернутся клиенту сами, когда чек закроют.</div>`
