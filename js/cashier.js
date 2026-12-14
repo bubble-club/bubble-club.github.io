@@ -37,6 +37,7 @@
       <div class="field"><label>или код клиента / номер телефона</label>
         <div style="display:flex;gap:8px"><input class="input" id="who" placeholder="C12345678 или 701 234 56 78" onkeydown="if(event.key==='Enter')K.find()">
         <button class="btn main" style="width:auto;padding:0 18px" onclick="K.find()">Найти</button></div></div>
+      <p class="muted small" style="margin:8px 4px 0">Сканер QR: просто поднесите его к телефону клиента — нажимать на поле не нужно.</p>
       <div class="error" id="err"></div>`);
   }
 
@@ -46,7 +47,7 @@
       <div class="card" style="margin-top:16px">
         <b>Подарок клиента</b><p class="muted small" style="margin-top:4px">Клиент открывает «Мои подарки» и показывает QR подарка.</p>
         <button class="btn brand" style="margin-top:12px" onclick="K.scan()">${Staff.ic('camera')}Сканировать QR подарка</button>
-        <div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="giftCode" placeholder="GF123456" style="font-size:16px">
+        <div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="giftCode" placeholder="GF123456" style="font-size:16px" onkeydown="if(event.key==='Enter')K.gift(this.value)">
         <button class="btn ghost" style="width:auto;padding:0 16px" onclick="K.gift($('#giftCode').value)">Выдать</button></div>
       </div>`, 'Подарки');
   }
@@ -226,6 +227,25 @@
       catch (e) { toast(e.message); }
     },
   };
+  // Сканер QR/штрихкодов печатает как клавиатура: символы идут очень быстро и заканчиваются Enter.
+  // Ловим такой «скан» где угодно на странице, если курсор не стоит в поле ввода: кассиру не нужно
+  // сначала нажимать на поле. В полях (номер чека, сумма) сканер печатает как обычно — ничего не перехватываем.
+  // Человек печатает медленнее (паузы > 80 мс), поэтому его нажатия сюда не попадают.
+  let scanBuf = '', scanAt = 0;
+  document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) { scanBuf = ''; return; }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const now = Date.now();
+    if (now - scanAt > 80) scanBuf = '';
+    scanAt = now;
+    if (e.key === 'Enter') {
+      const code = scanBuf; scanBuf = '';
+      if (code.length >= 4) { e.preventDefault(); e.stopPropagation(); Staff.close(); find(code); }
+      return;
+    }
+    if (e.key.length === 1) scanBuf += e.key;
+  }, true);
   window.$ = $;
   home();
 })();
