@@ -917,7 +917,7 @@
         <p>Покажите кассиру в WeDrink или DearBox — бонусы начислятся после оплаты.</p>
         <div class="qr" id="qrc"></div><div class="code" id="qrt">${clientCode()}</div>
         <div class="qr-timer" id="qrbar" hidden><i></i></div>
-        <p class="small" id="qrnote" hidden>Код меняется каждые 30 секунд — по снимку экрана бонусы не потратить.</p>
+        <p class="small" id="qrnote" hidden>Код меняется каждые 30 секунд</p>
         <p class="small">Баланс: <b style="color:var(--ink)">${fmt(S.balance)} бонусов</b> · кэшбэк ${cashbackNow()}%</p></div>`);
       let shown = null;
       const tick = async () => {
