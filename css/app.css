@@ -268,6 +268,17 @@ h2 a { font-size: 14px; font-weight: 500; color: var(--wd-ink); text-decoration:
 /* правила */
 .doc h3 { font-size: 16px; font-weight: 600; margin: 20px 0 8px; } .doc p, .doc li { font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 .doc ul { padding-left: 20px; }
+/* Таблицы в документах (соглашение, политика): прокрутка по горизонтали на узком экране */
+.doc .tbl { overflow-x: auto; margin: 10px 0; }
+.doc table { border-collapse: collapse; font-size: 13px; min-width: 520px; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; color: var(--ink-2); }
+.doc th { background: var(--soft); color: var(--ink); font-weight: 600; }
+/* Экран согласия */
+.check { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.check input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--wd); }
+.check a { color: var(--wd-ink); }
+.btn.danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+.link.danger-link { display: block; margin: 10px auto 0; color: var(--bad); font-size: 14px; }
 
 /* нижнее меню */
 nav.tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: rgba(255,255,255,.94);

@@ -81,6 +81,7 @@
     S.live = { cashback: me.cashback, chest: me.chest_ready, left: me.left_to_next, code: me.client_code, ref: me.ref_code,
       bday: me.birthday_cashback || 0, bdayUntil: me.birthday_until || null, boost: me.boost || null, lvlcb: me.cashback_level || 0,
       qrSecret: me.qr_secret || '', qrStep: me.qr_step || 30,
+      consentRequired: !!me.consent_required, consentVersion: me.consent_version || '', legalVersion: me.legal_version || '', marketing: !!me.marketing,
       welcomeLeft: me.welcome_left || 0, levelUntil: me.level_until || null, renewLeft: me.renew_left || 0, renewVisits: me.renew_visits || 0,
       challenges: challengesLive };
     // история — по журналу бонусов: покупки и все прочие начисления (профиль, друг, челлендж, подарок, от клуба)
@@ -356,7 +357,7 @@
       ${!LIVE || !srvCfg || srvCfg.telegram ? '<button class="btn tg" onclick="A.tgLogin()">Войти через Telegram</button>' : ''}
       ${LIVE && !TG && srvCfg && srvCfg.whatsapp ? '<button class="btn wa" onclick="A.waLogin()">Войти через WhatsApp</button>' : ''}
       ${!TG && (!LIVE || !srvCfg || srvCfg.sms) ? '<button class="btn ghost" onclick="A.go(\'phone\')">Войти по номеру телефона</button>' : ''}
-      <div class="legal">Продолжая, вы принимаете <a href="#/rules">правила клуба</a> и соглашаетесь на обработку персональных данных.</div>
+      <div class="legal">После входа попросим согласие с <a href="#/terms">пользовательским соглашением</a> и <a href="#/privacy">политикой конфиденциальности</a>.</div>
     </div>`;
 
   V.phone = () => `
@@ -616,6 +617,8 @@
       <div class="card list" style="margin-top:12px">
         ${row(ic('bell'), 'Уведомления', "A.go('settings')")}
         ${row(ic('doc'), 'Правила клуба', "A.go('rules')")}
+        ${row(ic('doc'), 'Пользовательское соглашение', "A.go('terms')")}
+        ${row(ic('lock'), 'Политика конфиденциальности', "A.go('privacy')")}
         ${row(ic('phone'), 'Контакты точек', 'A.contacts()')}
       </div>
       ${LIVE ? '' : `<h2>Демо <span class="demo-tag">только в прототипе</span></h2>
@@ -625,6 +628,7 @@
         ${row(ic('reset'), 'Сбросить и начать заново', 'A.reset()')}
       </div>`}
       <button class="btn ghost" style="margin-top:16px" onclick="A.logout()">Выйти</button>
+      ${LIVE ? '<button class="link danger-link" onclick="A.deleteAccount()">Удалить аккаунт</button>' : ''}
       <p class="muted small" style="text-align:center;margin:14px 0 6px">Bubble Club${LIVE ? '' : ' · демо-режим'}</p>
     </div>`;
   };
@@ -673,6 +677,7 @@
       <div class="card list">
         <div class="r"><div class="ic">${ic('mobile')}</div><div class="grow">Push-уведомления<div class="w">${LIVE && TG ? 'Работают в приложении с экрана «Домой», а здесь — через Telegram' : 'Бонусы, сундуки и подарки на экране телефона'}</div></div><button class="switch ${S.notif.push ? 'on' : ''}" onclick="A.togglePush()"></button></div>
         <div class="r"><div class="ic">${ic('send')}</div><div class="grow">Telegram<div class="w">${LIVE && !S.notif.tgLinked ? 'Войдите через Telegram, чтобы бот присылал сообщения' : 'Сообщения от бота клуба о бонусах и подарках'}</div></div><button class="switch ${S.notif.tg ? 'on' : ''}" onclick="A.toggleTg()"></button></div>
+        ${LIVE ? `<div class="r"><div class="ic">${ic('promo')}</div><div class="grow">Акции и новинки<div class="w">Согласие на рекламные сообщения клуба. О ваших бонусах и подарках сообщаем в любом случае</div></div><button class="switch ${S.live && S.live.marketing ? 'on' : ''}" onclick="A.toggleMarketing()"></button></div>` : ''}
       </div>
       <p class="muted small" style="margin:12px 4px;line-height:1.5">На iPhone push-уведомления работают, только если приложение добавлено на экран «Домой» (iOS 16.4 и новее). История всегда сохраняется в разделе «Уведомления».</p>
     </div>`;
@@ -685,9 +690,49 @@
       <p>Уровень зависит от суммы ваших покупок в WeDrink и DearBox за последние 12 месяцев. Новый уровень действует год; если за этот год сделать ${LEVEL_TERM.renew_visits} ${pokupok(LEVEL_TERM.renew_visits)}, он продлевается ещё на год, иначе опускается на один уровень. Если покупку вернули, уровень пересчитывается по оставшимся покупкам, а невыданный подарок отменённого уровня отменяется.</p>
       <h3>Сундуки и подарки</h3><p>При переходе на новый уровень вы получаете сундук: новый кэшбэк и подарок в DearBox (на Platinum и Legend — подарок-сюрприз). Подарок каждого уровня выдаётся один раз. Срок действия подарка указан в разделе «Мои подарки».</p><p>Призовой напиток — подарок до 1 000 ₸: если выбрать напиток дороже, разницу гость доплачивает. Подарки не входят в лимит оплаты бонусами (${MAX_BONUS}% чека).</p>
       <h3>Приглашения</h3><p>За друга, который зарегистрировался по вашей ссылке и сделал первую покупку, начисляется ${REFERRAL_BONUS} бонусов.</p>
-      <h3>Данные</h3><p>Мы храним номер телефона, дату рождения и пол, чтобы начислять бонусы и присылать персональные акции. Данные не передаются третьим лицам.</p>
-      <p class="muted small" style="margin-top:14px">Черновик правил для прототипа — окончательный текст утверждает владелец.</p>
+      <h3>Документы</h3><p>Полные условия — в <a href="#/terms">пользовательском соглашении</a>. Какие данные мы храним, зачем и кому передаём — в <a href="#/privacy">политике конфиденциальности</a>.</p>
     </div></div>`;
+
+  // ---------- Документы и согласие (14.12.2026) ----------
+  // Текст документов — js/legal.js (markdown: заголовки, абзацы, списки, таблицы, **жирный**)
+  function md(text) {
+    const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    const out = []; let list = null, table = null;
+    const flush = () => { if (list) { out.push('<ul>' + list.join('') + '</ul>'); list = null; } if (table) { out.push(table); table = null; } };
+    for (const line of String(text || '').split('\n')) {
+      if (/^\|.*\|$/.test(line)) {
+        if (list) flush();
+        if (/^\|[\s|:-]+\|$/.test(line)) continue;
+        const cells = line.slice(1, -1).split('|').map(c => inline(c.trim()));
+        table = (table || '<div class="tbl"><table>') + '<tr>' + cells.map(c => (table ? '<td>' : '<th>') + c + (table ? '</td>' : '</th>')).join('') + '</tr>';
+        continue;
+      }
+      if (table) { out.push(table + '</table></div>'); table = null; }
+      if (/^- /.test(line)) { (list = list || []).push('<li>' + inline(line.slice(2)) + '</li>'); continue; }
+      flush();
+      if (/^# /.test(line)) continue;                      // заголовок документа — в шапке страницы
+      if (/^## /.test(line)) out.push('<h3>' + inline(line.slice(3)) + '</h3>');
+      else if (line.trim()) out.push('<p>' + inline(line) + '</p>');
+    }
+    if (table) out.push(table + '</table></div>');
+    flush();
+    return out.join('');
+  }
+  const docBack = () => S.user ? (LIVE && S.live && S.live.consentRequired ? 'consent' : 'profile') : 'welcome';
+  V.terms = () => `${bar('Пользовательское соглашение', docBack())}<div class="pad doc"><div class="card">${md((window.LEGAL || {}).terms)}</div></div>`;
+  V.privacy = () => `${bar('Политика конфиденциальности', docBack())}<div class="pad doc"><div class="card">${md((window.LEGAL || {}).privacy)}</div></div>`;
+  V.consent = () => `
+    <div class="top"><h1 class="ptitle">Перед началом</h1></div>
+    <div class="pad">
+      <p class="muted" style="margin:0 4px 16px">${S.live && S.live.consentVersion ? 'Документы клуба обновились. Прочитайте новую редакцию и подтвердите согласие.' : 'Чтобы копить и тратить бонусы, нужно ваше согласие с правилами клуба.'}</p>
+      <div class="card">
+        <label class="check"><input type="checkbox" id="cMain" onchange="A.consentCheck()"><span>Я принимаю <a href="#/terms">пользовательское соглашение</a> (правила клуба) и даю согласие на обработку персональных данных по <a href="#/privacy">политике конфиденциальности</a></span></label>
+        <label class="check" style="margin-top:14px"><input type="checkbox" id="cMkt"><span>Хочу получать акции и новинки WeDrink и DearBox <span class="muted small">(необязательно)</span></span></label>
+      </div>
+      <div class="error" id="err"></div>
+      <button class="btn main" id="cGo" style="margin-top:16px" disabled onclick="A.giveConsent()">Продолжить</button>
+      <button class="btn ghost" style="margin-top:8px" onclick="A.logout()">Не согласен — выйти</button>
+    </div>`;
 
   // ---------- Шторки ----------
   function modal(html, center) {
@@ -891,10 +936,9 @@
     saveSetup() {
       const bd = bdayValue(), sx = A._sex || (S.user && S.user.gender);
       if (bd === null) { $('#err').textContent = 'Выберите и день, и месяц рождения — или оставьте оба поля пустыми'; return; }
-      if (!sx) { $('#err').textContent = 'Укажите пол'; return; }
       if (LIVE) {
         const ref = ($('#refc') ? $('#refc').value : '').trim().toUpperCase();
-        api('/me/profile', { method: 'PUT', body: { name: $('#nm').value.trim(), birthday: bd || null, gender: sx } })
+        api('/me/profile', { method: 'PUT', body: { name: $('#nm').value.trim(), birthday: bd || null, gender: sx || '' } })
           // Код друга: «уже приглашён по ссылке» (409) — не ошибка, просто идём дальше
           .then(() => ref ? api('/me/referral', { method: 'POST', body: { code: ref } }).catch(e => { if (!/один раз/.test(e.message)) throw e; }) : null)
           .then(() => { store.set('club:ref', ''); return sync(); }).then(() => go('onboarding'))
@@ -992,6 +1036,34 @@
         <button class="btn ${liked ? 'ghost' : 'main'}" style="margin-top:16px" onclick="A.fav(${key});A.close()">${liked ? 'Убрать из избранного' : 'В избранное'}</button>`);
     },
     histFilter(f) { histFilter = f; render(); },
+    consentCheck() { $('#cGo').disabled = !$('#cMain').checked; },
+    async giveConsent() {
+      if (!$('#cMain').checked) return;
+      try {
+        await api('/me/consent', { method: 'POST', body: { version: S.live.legalVersion || (window.LEGAL || {}).version, marketing: $('#cMkt').checked } });
+        await sync(); render();
+      } catch (e) { $('#err').textContent = e.message; }
+    },
+    async toggleMarketing() {
+      try { const r = await api('/me/marketing', { method: 'PUT', body: { on: !(S.live && S.live.marketing) } }); S.live.marketing = r.marketing; save(); render();
+        toast(r.marketing ? 'Будем сообщать об акциях и новинках' : 'Рекламные сообщения выключены'); }
+      catch (e) { toast(e.message); }
+    },
+    deleteAccount() {
+      modal(`<h3>Удалить аккаунт?</h3>
+        <p>Сотрём ваш номер, имя, дату рождения, переписку и избранное. <b>Бонусы (${fmt(Math.max(S.balance, 0))}) и неполученные подарки сгорят.</b> Покупки останутся в учёте кофеен без связи с вами.</p>
+        <p>Восстановить аккаунт нельзя. Если зарегистрируетесь снова с этим номером, приветственных бонусов не будет.</p>
+        <div class="error" id="delErr"></div>
+        <button class="btn danger" style="margin-top:14px" onclick="A.deleteAccountYes()">Удалить навсегда</button>
+        <button class="btn ghost" style="margin-top:8px" onclick="A.close()">Отмена</button>`);
+    },
+    async deleteAccountYes() {
+      try {
+        await api('/me/delete', { method: 'POST', body: { confirm: true } });
+        session = ''; store.set('club:session', ''); S = fresh(); save(); slide = 0; closeModal(); go('welcome');
+        toast('Аккаунт удалён');
+      } catch (e) { const el = $('#delErr'); if (el) el.textContent = e.message; else toast(e.message); }
+    },
     menuView() { menuView = menuView === '1' ? '2' : '1'; store.set('club:menuView', menuView === '1' ? '1' : ''); render(); },
     check(idx) {
       const h = S.hist[idx]; if (!h || h.bonus) return;
@@ -1038,8 +1110,7 @@
       if (LIVE) {
         const bd = bdayValue(), gender = A._sex || S.user.gender;
         if (bd === null) { toast('Выберите и день, и месяц рождения'); return; }
-        if (!gender) { toast('Укажите пол'); return; }
-        api('/me/profile', { method: 'PUT', body: { name: $('#nm').value.trim(), birthday: S.user.birthday || bd || null, gender } })   // уже указанную дату не трогаем (у старых клиентов — с годом)
+        api('/me/profile', { method: 'PUT', body: { name: $('#nm').value.trim(), birthday: S.user.birthday || bd || null, gender: gender || '' } })   // уже указанную дату не трогаем (у старых клиентов — с годом)
           .then(sync).then(() => { toast('Сохранено'); back('profile'); }).catch(e => toast(e.message));
         return;
       }
@@ -1131,13 +1202,15 @@
 
   // ---------- Маршруты ----------
   const TABS = [['home', 'home', 'Главная'], ['menu', 'menu', 'Меню'], ['collection', 'levels', 'Уровни'], ['history', 'history', 'История'], ['profile', 'profile', 'Профиль']];
-  const PUBLIC = ['welcome', 'phone', 'otp', 'rules', 'login'];
+  const PUBLIC = ['welcome', 'phone', 'otp', 'rules', 'terms', 'privacy', 'login'];
+  const DOCS = ['rules', 'terms', 'privacy'];
   function render() {
     let [route, arg] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
     if (!S.user && !PUBLIC.includes(route)) route = 'welcome';
-    else if (S.user && !S.profileDone && route !== 'rules') route = 'setup';
-    else if (S.user && S.profileDone && !S.onboarded && route !== 'rules') route = 'onboarding';
-    else if (S.user && ['welcome', 'phone', 'otp', 'setup', 'onboarding'].includes(route)) route = 'home';
+    else if (S.user && LIVE && S.live && S.live.consentRequired && !DOCS.includes(route)) route = 'consent';
+    else if (S.user && !S.profileDone && !DOCS.includes(route)) route = 'setup';
+    else if (S.user && S.profileDone && !S.onboarded && !DOCS.includes(route)) route = 'onboarding';
+    else if (S.user && ['welcome', 'phone', 'otp', 'setup', 'onboarding', 'consent'].includes(route)) route = 'home';
     if (route === 'otp' && !otpCode && !otpSent) route = 'phone';
     if (route === 'login') { if (arg && LIVE) A.linkLogin(arg); route = S.user ? 'home' : 'welcome'; }
     if (!V[route]) route = 'home';
