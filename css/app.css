@@ -317,4 +317,20 @@ textarea.mini { resize: vertical; }
 .pet-box { background: var(--soft) !important; padding: 4px; }
 .pet-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
+/* Заставка при запуске (index.html): бирюза логотипа → стакан «выпрыгивает» и уменьшается →
+   справа выезжает «Bubble Club» → заставка тает, под ней уже готова главная. Всего ~2 с. */
+.splash { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #01B9B2;
+  pointer-events: none; animation: sp-out .45s var(--ease) 1.75s forwards; }
+.splash-in { display: flex; align-items: center; }
+.splash-cup { width: 132px; height: 132px; border-radius: 30%; display: block; flex: none;
+  box-shadow: 0 10px 30px rgba(0, 60, 58, .25);
+  animation: sp-pop .6s cubic-bezier(.34, 1.56, .64, 1) both, sp-shrink .4s var(--ease) .7s forwards; }
+.splash-word { color: #fff; font-size: 30px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
+  overflow: hidden; max-width: 0; opacity: 0; margin-left: 0; animation: sp-word .5s var(--ease) .95s forwards; }
+@keyframes sp-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sp-shrink { to { width: 64px; height: 64px; } }
+@keyframes sp-word { to { max-width: 220px; opacity: 1; margin-left: 14px; } }
+@keyframes sp-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .splash { display: none; } }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
