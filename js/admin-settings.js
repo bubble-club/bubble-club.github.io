@@ -141,7 +141,9 @@
           <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="margin:0" onclick="AdmSet.menu('wd')">WeDrink</button>
           <button class="btn ghost" style="margin:0" onclick="AdmSet.menu('db')">DearBox</button></div>
           ${S.menu ? `<button class="chipbtn" style="margin-top:10px" onclick="AdmSet.fillPhotos()">Подставить фото и описания из приложения</button>
-          <p class="muted small" style="margin-top:6px">Позициям без фото или описания — из приложения, по тому же названию (DearBox — с dearbox.kz). Ваши фото и описания не меняются.</p>` : ''}`, '')}
+          <p class="muted small" style="margin-top:6px">Позициям без фото или описания — из приложения, по тому же названию (DearBox — с dearbox.kz). Ваши фото и описания не меняются.</p>
+          <button class="chipbtn" style="margin-top:10px" onclick="AdmSet.takeMenu()">Взять всё меню из приложения</button>
+          <p class="muted small" style="margin-top:6px">Заменяет меню здесь на меню из приложения целиком (сейчас — по PDF-меню 14.12.2026): названия, цены, фото, разделы.</p>` : ''}`, '')}
       ${card('Ссылки и QR для приглашений', '<p class="muted small" style="margin-top:8px">Своя ссылка и плакат с QR для каждой точки и канала (Instagram, касса, столы). Откуда пришли гости — «Сводка» → «Источники».</p>', `<button class="chipbtn" onclick="AdmQR.open()">Создать</button>`)}
       ${card('Касса Paloma', palomaBody(), '')}
       ${card('Журнал действий', '<p class="muted small" style="margin-top:8px">Кто и когда начислял, делал возвраты, выдавал подарки и менял настройки.</p>', `<button class="chipbtn" onclick="AdmSet.log()">Открыть</button>`)}
@@ -491,6 +493,12 @@
     if (!ph && !ds) { toast('Нечего подставлять — у позиций с совпадающим названием фото и описания уже есть'); return; }
     if (!confirm(`Подставить фото (${ph}) и описания (${ds}) и сохранить меню?`)) return;
     await save({ menu });
+  };
+  // Меню из приложения (js/data.js) целиком вместо сохранённого здесь — после обновления меню в приложении
+  window.AdmSet.takeMenu = async () => {
+    const m = window.MENU || {}, count = b => (m[b] || []).reduce((n, [, items]) => n + items.length, 0);
+    if (!confirm(`Заменить меню на меню из приложения: WeDrink — ${count('wd')}, DearBox — ${count('db')} позиций? Ваши правки меню здесь (цены, фото, описания) пропадут.`)) return;
+    await save({ menu: JSON.parse(JSON.stringify(m)) });
   };
   async function save(changes) {
     try { S = await api('/admin/settings', { method: 'PUT', body: changes }); Staff.close(); toast('Сохранено'); view(); }

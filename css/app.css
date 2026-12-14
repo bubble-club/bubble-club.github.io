@@ -196,6 +196,23 @@ h2 a { font-size: 14px; font-weight: 500; color: var(--wd-ink); text-decoration:
 .item .fav { margin-left: auto; border: 0; background: none; padding: 8px; flex: none; color: var(--muted); }
 .item .fav.liked { color: var(--bad); } .item .fav.liked .ico { fill: currentColor; }
 .item.off { opacity: .5; }
+/* Меню плиткой: g2 — по два в ряд, g1 — крупно по одному (переключатель в шапке меню); так же — напитки в чеке истории */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tiles.g1 { grid-template-columns: 1fr; gap: 14px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 6px 6px 12px; min-width: 0; }
+.tile .ph { aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; font-size: 64px; overflow: hidden; position: relative; }
+.tiles.g1 .tile .ph { font-size: 120px; }
+.tile .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.tile .n { font-weight: 500; font-size: 14px; line-height: 1.3; margin: 10px 6px 0; overflow-wrap: anywhere; }
+.tile .s { font-size: 12px; margin: 2px 6px 0; }
+.tile .p { font-weight: 600; font-size: 15px; margin: 4px 6px 0; font-variant-numeric: tabular-nums; }
+.tiles.g1 .tile .n { font-size: 17px; } .tiles.g1 .tile .p { font-size: 17px; }
+.tile .fav { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .88); color: var(--muted); }
+.tile .fav .ico { width: 18px; height: 18px; }
+.tile .fav.liked { color: var(--bad); } .tile .fav.liked .ico { fill: currentColor; }
+.tile .qty { position: absolute; left: 8px; bottom: 8px; background: var(--ink); color: #fff; border-radius: 10px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
+.tile.off { opacity: .5; }
 .tag-hot { color: var(--hot); font-weight: 500; } .tag-off { color: var(--bad); font-weight: 500; }
 .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; line-height: 1.5; }
 .empty div { font-size: 48px; margin-bottom: 12px; }

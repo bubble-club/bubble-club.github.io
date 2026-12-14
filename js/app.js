@@ -85,7 +85,7 @@
     // история — по журналу бонусов: покупки и все прочие начисления (профиль, друг, челлендж, подарок, от клуба)
     S.hist = hist.map(h => h.type === 'bonus'
       ? { bonus: true, e: h.emoji, title: h.title, at: isoToLocal(h.at), plus: Math.max(h.amount, 0), minus: Math.max(-h.amount, 0) }
-      : { brand: h.brand, place: h.place, at: isoToLocal(h.at), sum: h.total, refunded: h.refunded,
+      : { brand: h.brand, place: h.place, at: isoToLocal(h.at), sum: h.total, refunded: h.refunded, items: h.items || [],
         plus: h.plus ?? (h.refunded ? 0 : h.cashback), minus: h.minus ?? (h.refunded ? 0 : h.bonus_used) });
     S.events = events.slice().reverse().map(e => ({ e: e.emoji, text: e.text, at: isoToLocal(e.at) }));
     S.gifts = gifts.filter(g => !g.expired || g.used).map(g => ({ id: g.id, e: g.emoji, title: g.title, brand: g.brand,
@@ -196,8 +196,9 @@
   function seedDemo() {
     S.spent = 16400; S.balance = 1240; S.opened = 2;
     S.hist = [
-      { brand: 'wd', place: 'WeDrink', at: '26.11 18:42', sum: 1800, plus: 126, minus: 0 },
-      { brand: 'db', place: 'DearBox · ТРЦ «Рио»', at: '22.11 13:10', sum: 2400, plus: 168, minus: 0 },
+      { brand: 'wd', place: 'WeDrink', at: '26.11 18:42', sum: 1800, plus: 126, minus: 0, items: [{ name: 'Молочный чай с тапиокой', qty: 2, price: 900 }] },
+      { brand: 'db', place: 'DearBox · ТРЦ «Рио»', at: '22.11 13:10', sum: 2400, plus: 168, minus: 0,
+        items: [{ name: 'Тайский Попкорн', qty: 1, price: 1300 }, { name: 'Сырный Тай', qty: 1, price: 1100 }] },
       { brand: 'wd', place: 'WeDrink', at: '18.11 19:05', sum: 1500, plus: 0, minus: 500 },
       { brand: 'db', place: 'DearBox · ТРЦ «Рио»', at: '09.11 16:30', sum: 3200, plus: 224, minus: 0 },
     ];
@@ -265,6 +266,8 @@
   const ICONS = {
     bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+    square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
     heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
     right: '<path d="m9 18 6-6-6-6"/>',
@@ -467,17 +470,18 @@
   };
 
   // ---------- Меню ----------
-  let menuBrand = 'wd', menuCat = 'all', menuQuery = '', onlyFavs = false;
+  let menuBrand = 'wd', menuCat = 'all', menuQuery = '', onlyFavs = false, menuView = store.get('club:menuView') === '1' ? '1' : '2';
   V.menu = () => {
     const cats = MENU[menuBrand];
     const q = menuQuery.trim().toLowerCase();
     const blocks = cats.filter(([c]) => menuCat === 'all' || c === menuCat).map(([c, items]) => {
       const list = items.filter(i => (!q || i[0].toLowerCase().includes(q)) && (!onlyFavs || S.favs.includes(i[0])));
-      return list.length ? `<div class="cat">${esc(c)}</div>` + list.map(itemRow).join('') : '';
+      return list.length ? `<div class="cat">${esc(c)}</div><div class="tiles g${menuView}">${list.map(itemTile).join('')}</div>` : '';
     }).join('');
     return `
-    <div class="top"><h1 class="ptitle">Меню</h1>
-      <button class="icon-btn ${onlyFavs ? 'liked' : ''}" onclick="A.toggleFavs()" aria-label="Избранное" aria-pressed="${onlyFavs}">${ic('heart')}</button></div>
+    <div class="top"><h1 class="ptitle">Меню</h1><div style="display:flex;gap:8px">
+      <button class="icon-btn" onclick="A.menuView()" aria-label="${menuView === '1' ? 'По два в ряд' : 'Крупно, по одному'}">${ic(menuView === '1' ? 'grid' : 'square')}</button>
+      <button class="icon-btn ${onlyFavs ? 'liked' : ''}" onclick="A.toggleFavs()" aria-label="Избранное" aria-pressed="${onlyFavs}">${ic('heart')}</button></div></div>
     <div class="pad">
       <div class="search">${ic('search')}<input id="q" placeholder="Найти напиток" value="${esc(menuQuery)}" oninput="A.searchMenu(this.value)"></div>
       <div class="tabs" style="margin-top:12px"><button class="wd ${menuBrand === 'wd' ? 'on' : ''}" onclick="A.menuTab('wd')">WeDrink</button><button class="db ${menuBrand === 'db' ? 'on' : ''}" onclick="A.menuTab('db')">DearBox</button></div>
@@ -485,12 +489,26 @@
       <div id="menuList">${blocks || `<div class="empty">${ic(onlyFavs ? 'heart' : 'search', 'big')}${onlyFavs ? 'В избранном пока пусто.<br>Нажмите на сердечко у напитка.' : 'Ничего не нашли. Попробуйте другое название.'}</div>`}</div>
     </div>`;
   };
-  function itemRow(i) {
+  const phHtml = (bg, e, photo) => `<div class="ph" style="background:${esc(bg)}">${photo ? `<img src="${esc(media(photo))}" alt="" loading="lazy">` : esc(e)}`;
+  function itemTile(i) {
     const [n, note, price, e, bg, from, photo] = i, off = note === 'нет в наличии';
     const key = JSON.stringify(n).replace(/"/g, '&quot;');
-    return `<div class="item tappable ${off ? 'off' : ''}" onclick="A.item(${key})"><div class="ph" style="background:${esc(bg)}">${photo ? `<img src="${esc(media(photo))}" alt="" loading="lazy">` : esc(e)}</div>
-      <div><div class="n">${esc(n)}</div>${note ? `<div class="s ${off ? 'tag-off' : 'tag-hot'}">${esc(note)}</div>` : ''}<div class="p">${from ? 'от ' : ''}${fmt(price)} ₸</div></div>
-      <button class="fav ${S.favs.includes(n) ? 'liked' : ''}" onclick="event.stopPropagation();A.fav(${key})" aria-label="В избранное">${ic('heart')}</button></div>`;
+    return `<div class="tile tappable ${off ? 'off' : ''}" onclick="A.item(${key})">${phHtml(bg, e, photo)}
+      <button class="fav ${S.favs.includes(n) ? 'liked' : ''}" onclick="event.stopPropagation();A.fav(${key})" aria-label="В избранное">${ic('heart')}</button></div>
+      <div class="n">${esc(n)}</div>${note ? `<div class="s ${off ? 'tag-off' : 'tag-hot'}">${esc(note)}</div>` : ''}<div class="p">${from ? 'от ' : ''}${fmt(price)} ₸</div></div>`;
+  }
+  // Позиция чека → позиция меню (названия в кассе могут отличаться регистром, «ё», размером в конце)
+  const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
+  function matchItem(name, brand) {
+    const n = norm(name); let best = null;
+    if (!n) return null;
+    for (const b of brand === 'db' ? ['db', 'wd'] : ['wd', 'db']) for (const [c, items] of MENU[b] || []) for (const i of items) {
+      const m = norm(i[0]);
+      if (!m) continue;
+      if (m === n) return { i, b, c };
+      if (n.includes(m) && (!best || m.length > norm(best.i[0]).length)) best = { i, b, c };
+    }
+    return best;
   }
   function findItem(name) {
     for (const b of ['wd', 'db']) for (const [c, items] of MENU[b]) for (const i of items) if (i[0] === name) return { i, b, c };
@@ -523,7 +541,7 @@
       <div class="card list" style="margin-top:12px">${list.length ? list.map(h => h.bonus ? `
         <div class="r"><div class="grow">${dot('club')}${esc(h.title)}
           <div class="w">${h.at}</div></div>${sign(h)}</div>` : `
-        <div class="r"><div class="grow">${dot(h.brand)}${esc(h.place)}
+        <div class="r tappable" onclick="A.check(${S.hist.indexOf(h)})"><div class="grow">${dot(h.brand)}${esc(h.place)}
           <div class="w">${h.at} · чек ${fmt(h.sum)} ₸${h.refunded ? ' · возврат' : ''}</div></div>${sign(h)}</div>`).join('')
         : `<div class="empty">${ic('qr', 'big')}Пока пусто.<br>Покажите QR на кассе — покупки и бонусы появятся здесь.</div>`}</div>
     </div>`;
@@ -946,12 +964,35 @@
         <button class="btn ${liked ? 'ghost' : 'main'}" style="margin-top:16px" onclick="A.fav(${key});A.close()">${liked ? 'Убрать из избранного' : 'В избранное'}</button>`);
     },
     histFilter(f) { histFilter = f; render(); },
+    menuView() { menuView = menuView === '1' ? '2' : '1'; store.set('club:menuView', menuView === '1' ? '1' : ''); render(); },
+    check(idx) {
+      const h = S.hist[idx]; if (!h || h.bonus) return;
+      const items = h.items || [];
+      const tiles = items.map(it => {
+        const f = matchItem(it.name, h.brand), [, , , e, bg, , photo] = f ? f.i : [0, 0, 0, '🧋', 'var(--soft)'];
+        const key = f ? JSON.stringify(f.i[0]).replace(/"/g, '&quot;') : '';
+        return `<div class="tile ${f ? 'tappable' : ''}" ${f ? `onclick="A.item(${key})"` : ''}>${phHtml(bg, e, photo)}${it.qty > 1 ? `<span class="qty">×${it.qty}</span>` : ''}</div>
+          <div class="n">${esc(it.name)}</div><div class="p">${fmt(it.price * it.qty)} ₸</div></div>`;
+      }).join('');
+      modal(`<button class="close" onclick="A.close()" aria-label="Закрыть">${ic('x')}</button>
+        <div class="muted small">${dot(h.brand)}${esc(h.place)} · ${h.at}</div><h3 style="margin-top:4px">Чек на ${fmt(h.sum)} ₸</h3>
+        ${items.length ? `<div class="tiles g${items.length === 1 ? 1 : 2}" style="margin-top:14px">${tiles}</div>`
+          : '<p>Касса не передала, что было в этом чеке, поэтому фото напитков здесь нет.</p>'}
+        <div class="card list" style="margin-top:14px">
+          ${h.plus ? `<div class="r"><div class="grow">Начислено бонусов</div><div class="plus">+${fmt(h.plus)}</div></div>` : ''}
+          ${h.minus ? `<div class="r"><div class="grow">Оплачено бонусами</div><div class="minus">−${fmt(h.minus)}</div></div>` : ''}
+          ${h.refunded ? '<div class="r"><div class="grow">Покупку вернули — бонусы пересчитаны</div></div>' : ''}
+          ${!h.plus && !h.minus && !h.refunded ? '<div class="r"><div class="grow muted">Бонусов по этому чеку нет</div></div>' : ''}
+        </div>`);
+    },
 
     simulate(brand) {
       const amount = brand === 'wd' ? 4000 : 3500, c = cur(), bonus = Math.round(amount * c.cb / 100);
       const wasReady = chestReady();
       S.spent += amount; S.balance += bonus;
-      S.hist.unshift({ brand, place: brand === 'wd' ? 'WeDrink' : 'DearBox · ТРЦ «Рио»', at: now(), sum: amount, plus: bonus, minus: 0 });
+      const pick = MENU[brand].flatMap(([, items]) => items), it = pick[Math.floor(Math.random() * pick.length)];
+      S.hist.unshift({ brand, place: brand === 'wd' ? 'WeDrink' : 'DearBox · ТРЦ «Рио»', at: now(), sum: amount, plus: bonus, minus: 0,
+        items: it ? [{ name: it[0], qty: 1, price: amount }] : [] });
       S.events.push({ e: '💰', text: `Начислено +${bonus} бонусов (${brand === 'wd' ? 'WeDrink' : 'DearBox'})`, at: now() });
       S.ch.visits3 = Math.min((S.ch.visits3 || 0) + 1, 3);
       if (brand === 'db' || (S.hist.some(h => h.brand === 'wd') && S.hist.some(h => h.brand === 'db'))) S.ch.both = 2;
