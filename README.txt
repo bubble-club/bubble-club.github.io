@@ -1,6 +1,6 @@
 Клуб WeDrink × DearBox — клиентское PWA (прототип, без сервера)
 
-Адрес: https://madidevv.github.io/wedrink-club/
+Адрес: https://bubble-club.github.io/
 
 Страницы:
   index.html     — приложение клиента (PWA)
