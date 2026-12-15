@@ -63,7 +63,7 @@
     const pts = d.points;
     if (pts.every(p => p.revenue == null)) return `<div class="card" style="margin-top:10px"><b>Выручка — все чеки Paloma</b>
       <p class="muted small" style="margin-top:6px">${d.has_sales ? 'В отчёте Paloma пока нет продаж за этот месяц.' : 'Подключите отчёты Paloma: «Настройки» → «Касса Paloma» → «Подключить заново».'}</p></div>`;
-    const cur = shortSpan(d.from, d.to), prev = shortSpan(...d.compare.prev_month);
+    const cur = shortSpan(d.from, d.sales_to || d.to), prev = shortSpan(...d.compare.prev_month);
     const num = v => v == null ? '—' : fmt(v) + ' ₸';
     const diff = v => v == null ? '—' : `<span style="color:${v >= 0 ? 'var(--ok, #1a8a5a)' : 'var(--bad)'}">${v > 0 ? '+' : ''}${pct(v)}</span>`;
     const td = (v, extra = '') => `<td style="text-align:right;white-space:nowrap;padding:7px 0 7px 8px;${extra}">${v}</td>`;
