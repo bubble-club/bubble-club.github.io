@@ -8,6 +8,7 @@
   let client = null;          // карточка найденного клиента
   let PAL = null;             // подключение Paloma: можно ли выбрать открытый чек
   let palChecks = [];
+  let busy = false;           // запрос «Провести» / «Привязать чек» уже отправлен
   // Названия брендов и выключенный бренд — из настроек владельца (/config)
   let BR = { wd: { name: 'WeDrink', on: true }, db: { name: 'DearBox', on: true } };
   const bn = b => (BR[b] && BR[b].name) || (b === 'wd' ? 'WeDrink' : 'DearBox');
@@ -66,10 +67,17 @@
 
   // Сканер QR печатает как клавиатура. Если на мониторе включена русская раскладка,
   // код C12345678 приходит как «С12345678», а GF123456 — как «ПА123456». Возвращаем латиницу.
+  // В казахской раскладке и ряд цифр печатает буквы: 1234567890- → "әіңғ,.үұқө (ночной прогон 16.12.2026).
   const RU = 'йцукенгшщзхъфывапролджэячсмитьбю', EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+  const KZ = { '"': '1', 'ә': '2', 'і': '3', 'ң': '4', 'ғ': '5', ',': '6', '.': '7', 'ү': '8', 'ұ': '9', 'қ': '0', 'ө': '-' };
   function latin(s) {
-    if (!/[а-яё]/i.test(s)) return s;
-    return [...s].map(ch => { const i = RU.indexOf(ch.toLowerCase()); return i < 0 ? ch : EN[i]; }).join('').toUpperCase();
+    if (!/[\u0400-\u04ff]/.test(s)) return s;
+    const kz = /[әіңғүұқөһ]/i.test(s);
+    return [...s].map(ch => {
+      const c = ch.toLowerCase();
+      if (kz && KZ[c]) return KZ[c];
+      const i = RU.indexOf(c); return i < 0 ? ch : EN[i];
+    }).join('').toUpperCase();
   }
 
   async function find(who) {
@@ -145,10 +153,12 @@
     },
     maxBonus() { $('#bonus').value = Math.max(0, Math.min(spend(), bonusCap(num('#total')))); K.preview(); },
     async submit() {
+      if (busy) return;              // двойное нажатие «Провести» — второй запрос не отправляем (ночной прогон 16.12.2026)
       const check = $('#check').value.trim(), total = num('#total'), bonus = num('#bonus');
       const err = $('#err'); err.textContent = '';
       if (!check) { err.textContent = 'Введите номер чека — так один чек не начислится дважды'; return; }
       if (!total) { err.textContent = 'Введите сумму чека'; return; }
+      busy = true;
       try {
         // По QR — код клиента; по телефону — тот номер, что ввёл кассир (сервер не даст списать по нему бонусы)
         // По свежему QR — разрешение кассы на 10 минут (G…); по телефону или постоянному коду — только начисление
@@ -160,7 +170,7 @@
           ${r.hundredth ? `<div class="gift-box" style="background:#FFF3D6">🎉 Этот клиент — юбилейный участник клуба! Подарок: <b>${esc(r.hundredth.title)}</b>.
             Он уже в приложении клиента${r.hundredth.code ? ` (код ${esc(r.hundredth.code)})` : ''} — можно выдать прямо сейчас.</div>` : ''}
           <button class="btn main" style="margin-top:16px" onclick="Staff.close();K.home()">Следующий клиент</button></div>`);
-      } catch (e) { err.textContent = e.message; }
+      } catch (e) { err.textContent = e.message; } finally { busy = false; }
     },
     async gift(code) {
       code = latin((code || '').trim()).toUpperCase();
@@ -187,9 +197,17 @@
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:17px">Чек ${esc(c.number || c.id)}${c.table ? ' · стол ' + esc(c.table) : ''}</b>
             <b style="font-size:18px;white-space:nowrap">${fmt(c.due)} ₸</b></div>
           <div class="muted small" style="margin-top:4px">${when(c.opened)} · ${esc(c.lines.join(', ')) || 'без позиций'}</div>
-          <button class="btn main" style="margin-top:10px;min-height:46px" onclick="K.palPick(${i})">Выбрать этот чек</button></div>`).join('')
+          ${c.linked ? `<div class="bonus-note" style="background:#FFF6DA;margin-top:10px"><span>Уже привязан: <b>${esc(c.linked.name)}</b> ${esc(c.linked.phone)}${c.linked.bonus ? ` · оплачено бонусами ${fmt(c.linked.bonus)}` : ''}</span></div>` : ''}
+          <button class="btn main" style="margin-top:10px;min-height:46px" onclick="K.palPick(${i})">Выбрать этот чек</button>
+          ${c.linked && !c.linked.bonus ? `<button class="btn ghost" style="margin-top:8px" onclick="K.palUnlink(${i})">Отвязать — привязали не того гостя</button>` : ''}</div>`).join('')
         : '<div class="empty">Открытых чеков нет. Пробейте заказ в Paloma и нажмите «Обновить».</div>'}</div>
         <button class="btn ghost" style="margin-top:12px" onclick="K.palList()">Обновить</button>`);
+    },
+    async palUnlink(i) {
+      const c = palChecks[i];
+      if (!confirm(`Отвязать чек ${c.number || c.id} от гостя ${c.linked.name}? Кэшбэк за него этот гость не получит.`)) return;
+      try { await api('/admin/paloma/unlink', { method: 'POST', body: { order_id: c.id } }); toast('Чек отвязан'); K.palList(); }
+      catch (e) { toast(e.message); }
     },
     palPick(i) {
       // Бонусы тратить можно всегда: оплатой в чек, а где Paloma это пока не умеет (bonus_ok = false) — скидкой в Paloma
@@ -208,11 +226,13 @@
         <button class="btn ghost" onclick="K.palList()">Назад к списку</button>`);
     },
     async palLink(i) {
+      if (busy) return;
       const c = palChecks[i], el = $('#palB');
       const bonus = el ? Math.max(0, parseInt((el.value || '').replace(/\D/g, ''), 10) || 0) : 0;
       if (bonus && !confirm(c.bonus_ok === false
         ? `Списать ${fmt(bonus)} бонусов? Затем сделайте в Paloma скидку ${fmt(bonus)} ₸ на чек ${c.number || c.id}.`
         : `Списать ${fmt(bonus)} бонусов и записать оплату в чек ${c.number || c.id}?`)) return;
+      busy = true;
       try {
         const r = await api('/admin/paloma/link', { method: 'POST', body: { order_id: c.id, conn: c.conn || null, client: client.by_qr ? client.qr_grant : client.lookup, bonus } });
         modal(`<div style="text-align:center"><div style="font-size:64px">✅</div><h3>Чек ${esc(r.number || r.order_id)} привязан</h3>
@@ -226,7 +246,7 @@
           : r.bonus ? `<div class="gift-box" style="background:#E3F5F2">Оплачено бонусами: <b>${fmt(r.bonus)}</b><br>Осталось оплатить в Paloma: <b>${fmt(r.due)} ₸</b></div>` : ''}
           <p class="muted small" style="margin-top:10px">Закройте чек в Paloma — кэшбэк клиенту начислится сам.</p>
           <button class="btn main" style="margin-top:16px" onclick="Staff.close();K.home()">Следующий клиент</button></div>`);
-      } catch (e) { const er = $('#palErr'); if (er) er.textContent = e.message; else toast(e.message); }
+      } catch (e) { const er = $('#palErr'); if (er) er.textContent = e.message; else toast(e.message); } finally { busy = false; }
     },
     async recent() {
       client = null; view = 'recent';

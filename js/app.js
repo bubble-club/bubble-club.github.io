@@ -89,6 +89,9 @@
     S.live = { cashback: me.cashback, chest: me.chest_ready, left: me.left_to_next, code: me.client_code, ref: me.ref_code,
       bday: me.birthday_cashback || 0, bdayUntil: me.birthday_until || null, boost: me.boost || null, lvlcb: me.cashback_level || 0,
       qrSecret: me.qr_secret || '', qrStep: me.qr_step || 30,
+      // Часы телефона отстают или спешат больше чем на 5 с — QR считаем по времени сервера (касса принимает −60…+30 с,
+      // иначе «QR-код устарел»; поправка сохраняется и работает без интернета)
+      clockSkew: me.server_time && Math.abs(me.server_time * 1000 - Date.now()) > 5000 ? Math.round(me.server_time * 1000 - Date.now()) : 0,
       consentRequired: !!me.consent_required, consentVersion: me.consent_version || '', legalVersion: me.legal_version || '', marketing: !!me.marketing,
       welcomeLeft: me.welcome_left || 0, levelUntil: me.level_until || null, renewLeft: me.renew_left || 0, renewVisits: me.renew_visits || 0,
       challenges: challengesLive };
@@ -338,7 +341,8 @@
   let qrKey = null, qrKeyFor = '';
   async function qrCode() {
     const secret = LIVE && S.live && S.live.qrSecret, step = (S.live && S.live.qrStep) || 30;
-    const counter = Math.floor(Date.now() / 1000 / step);
+    const now = Date.now() + ((S.live && S.live.clockSkew) || 0);
+    const counter = Math.floor(now / 1000 / step);
     if (!secret || !(window.crypto && crypto.subtle)) return { text: clientCode(), left: 0, step };
     if (qrKeyFor !== secret) {
       const raw = new Uint8Array(secret.match(/../g).map(h => parseInt(h, 16)));
@@ -347,7 +351,7 @@
     const msg = new DataView(new ArrayBuffer(8)); msg.setUint32(0, Math.floor(counter / 2 ** 32)); msg.setUint32(4, counter >>> 0);
     const mac = new Uint8Array(await crypto.subtle.sign('HMAC', qrKey, msg.buffer)), o = mac[31] & 15;
     const n = ((mac[o] & 127) << 24 | mac[o + 1] << 16 | mac[o + 2] << 8 | mac[o + 3]) % 1000000;
-    return { text: clientCode() + '-' + String(n).padStart(6, '0'), left: step - (Date.now() / 1000) % step, step, counter };
+    return { text: clientCode() + '-' + String(n).padStart(6, '0'), left: step - (now / 1000) % step, step, counter };
   }
   // Ссылка-приглашение: через бота клуба (если он настроен на сервере), иначе — на сайт
   function inviteLink() {

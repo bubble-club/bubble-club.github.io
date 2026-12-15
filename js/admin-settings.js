@@ -454,6 +454,7 @@
       try {
         const r = await api('/admin/paloma/sync', { method: 'POST' });
         toast((r.purchase ? `Новых покупок клиентов: ${r.purchase}` : 'Новых чеков клиентов нет')
+          + (r.failed ? ` · чеков не обработано: ${r.failed} (повторим при следующей сверке)` : '')
           + (r.errors ? ' · не удалось: ' + r.errors.join('; ') : ''));
         PAL = await api('/admin/paloma'); view();
       } catch (e) { toast(e.message); }
