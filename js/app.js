@@ -305,7 +305,7 @@
     return `${esc(cur().name)} до ${fullDate(L.levelUntil)} · ${tail}`;
   }
   const welcomeLeft = () => LIVE ? ((S.live && S.live.welcomeLeft) || 0) : 0;
-  const giftLine = g => g.surprise ? 'Подарок-сюрприз в DearBox — узнаете, когда откроете сундук' : `${esc(g.title)}${g.brand ? ' · ' + esc(g.brand) : ''}`;
+  const giftLine = g => g.surprise ? 'Подарок-сюрприз в DearBox — узнаете, когда откроете уровень' : `${esc(g.title)}${g.brand ? ' · ' + esc(g.brand) : ''}`;
   let toastTimer;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2200); }
   // Тот же адрес не вызывает hashchange (мини-приложение Telegram открывается сразу на #/home) — рисуем сами
@@ -350,7 +350,7 @@
       <div class="perks">
         <div class="perk">${ic('coins')}Кэшбэк от ${LEVELS[0].cb}% до ${LEVELS[LEVELS.length - 1].cb}% бонусами</div>
         ${WELCOME_MODE === 'register' && WELCOME_BONUS ? `<div class="perk">${ic('gift')}${fmt(WELCOME_BONUS)} бонусов на первый напиток в DearBox</div>` : ''}
-        <div class="perk">${ic('gift')}Сундук с подарком на каждом уровне</div>
+        <div class="perk">${ic('gift')}Подарок на каждом новом уровне</div>
         <div class="perk"><span class="pair">${dot('wd')}${dot('db')}</span>Один баланс для WeDrink и DearBox</div>
       </div>
       <div class="spacer"></div>
@@ -407,7 +407,7 @@
     { art: () => '<img class="art-logo" src="icons/icon-512.png" alt="">', t: 'Один клуб на два места', d: 'Покупайте в WeDrink и DearBox — бонусы и уровень общие.' },
     { art: () => `<div class="ladder">${LEVELS.map((l, i) => `<div><i style="height:${32 + i * 22}px;background:${lvlColor(l)}"></i><span>${l.cb}%</span></div>`).join('')}</div>`,
       t: 'Чем больше покупок, тем выше кэшбэк', d: '5 уровней: Bronze, Silver, Gold, Platinum и Legend. Уровень зависит от покупок за последние 12 месяцев.' },
-    { art: () => `<div class="pets">${LEVELS.slice(0, 3).map(l => `<img src="${petSrc(l)}" alt="">`).join('')}</div>`, t: 'Сундук на каждом уровне', d: 'Новый уровень — сундук с подарком в DearBox. На Platinum и Legend — подарок-сюрприз.' },
+    { art: () => `<div class="pets">${LEVELS.slice(0, 3).map(l => `<img src="${petSrc(l)}" alt="">`).join('')}</div>`, t: 'Подарок на каждом уровне', d: 'Новый уровень — больше кэшбэк и подарок в DearBox. На Platinum и Legend — подарок-сюрприз.' },
   ];
   let slide = 0;
   V.onboarding = () => {
@@ -453,15 +453,15 @@
       ${bdayActive() ? `<div class="card next note-gold" style="margin-top:12px"><div class="chest">${ic('cake')}</div>
         <div><b>Подарочный кэшбэк ${BIRTHDAY.cashback}% до ${isoDay(S.live.bdayUntil)}</b><p>В честь дня рождения — на все покупки в WeDrink и DearBox.</p></div></div>` : ''}
 
-      ${n ? `<h2>${ready ? 'Сундук готов' : 'Следующий сундук'}</h2>
+      ${n ? `<h2>${ready ? 'Новый уровень' : 'Следующий уровень'}</h2>
       <div class="card next tappable" onclick="${ready ? 'A.openChest()' : "A.go('collection')"}">
         <div class="chest ${ready ? 'ready' : ''}">${ic('gift')}</div>
-        <div><b>Сундук · ${esc(n.name)}</b><p>${ready ? 'Нажмите, чтобы открыть: новый уровень и подарок.' : `Ещё ${fmt(left)} ₸ покупок — и откроете ${esc(n.name)}: кэшбэк ${n.cb}% и ${n.gift && n.gift.surprise ? 'подарок-сюрприз' : 'подарок'}.`}</p></div>
+        <div><b>${esc(n.name)}${ready ? ' — уже ваш!' : ''}</b><p>${ready ? `Нажмите, чтобы открыть уровень ${esc(n.name)}: кэшбэк ${n.cb}% и подарок.` : `Ещё ${fmt(left)} ₸ покупок до уровня ${esc(n.name)}: кэшбэк ${n.cb}% и ${n.gift && n.gift.surprise ? 'подарок-сюрприз' : 'подарок'}.`}</p></div>
         <div class="go">${ic('right')}</div>
       </div>` : ''}
 
       ${LIVE && pushSupported() && pushKey() && !S.pushAsked && !S.notif.push && Notification.permission === 'default' ? `<div class="card next" style="margin-top:12px">
-        <div class="chest">${ic('bell')}</div><div style="flex:1"><b>Включите уведомления</b><p>Сообщим о начислении бонусов, новом сундуке и подарках.</p>
+        <div class="chest">${ic('bell')}</div><div style="flex:1"><b>Включите уведомления</b><p>Сообщим о начислении бонусов, новом уровне и подарках.</p>
         <button class="btn main sm" style="margin-top:12px" onclick="A.askPush()">Включить</button></div>
         <button class="x-btn" onclick="A.skipPush()" aria-label="Не сейчас">${ic('x')}</button></div>` : ''}
 
@@ -537,7 +537,7 @@
   V.collection = () => `
     <div class="top"><h1 class="ptitle">Уровни</h1></div>
     <div class="pad">
-      <p class="muted small" style="margin:0 4px 16px">Открыто ${S.opened} из ${LEVELS.length}. Подарок — в сундуке следующего уровня.${levelTerm() ? '<br>' + levelTerm() : ''}</p>
+      <p class="muted small" style="margin:0 4px 16px">Открыто ${S.opened} из ${LEVELS.length}. Подарок — при открытии следующего уровня.${levelTerm() ? '<br>' + levelTerm() : ''}</p>
       <div class="coll">${LEVELS.map(l => l.n <= S.opened
         ? `<div class="slot tappable ${l.n === S.opened ? 'cur' : ''}" onclick="A.charCard(${l.n})"><div class="e"><img src="${petSrc(l)}" alt=""></div><b>${esc(l.name)}</b><span>уровень ${l.n}</span></div>`
         : `<div class="slot locked"><div class="e"><img src="${petSrc(l)}" alt=""></div><b>${esc(l.name)}</b><span>уровень ${l.n}</span></div>`).join('')}</div>
@@ -596,7 +596,7 @@
         <div class="ge">${g.image ? `<img src="${esc(media(g.image))}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : esc(g.e)}</div>
         <div class="grow"><b>${esc(g.title)}</b><div class="muted small" style="margin-top:3px">${esc(g.brand)} · до ${g.until}</div>${g.desc ? `<div class="muted small" style="margin-top:2px">${esc(g.desc)}</div>` : ''}</div>
         <span class="badge ${g.used ? 'gray' : ''}">${g.used ? 'получен' : 'активен'}</span></div>`).join('')
-      : `<div class="empty">${ic('gift', 'big')}Подарков пока нет.<br>Они появляются при открытии сундука.</div>`}</div>`;
+      : `<div class="empty">${ic('gift', 'big')}Подарков пока нет.<br>Они появляются при открытии нового уровня.</div>`}</div>`;
 
   // ---------- Профиль ----------
   V.profile = () => {
@@ -675,7 +675,7 @@
   V.settings = () => `${bar('Уведомления', 'profile')}
     <div class="pad">
       <div class="card list">
-        <div class="r"><div class="ic">${ic('mobile')}</div><div class="grow">Push-уведомления<div class="w">${LIVE && TG ? 'Работают в приложении с экрана «Домой», а здесь — через Telegram' : 'Бонусы, сундуки и подарки на экране телефона'}</div></div><button class="switch ${S.notif.push ? 'on' : ''}" onclick="A.togglePush()"></button></div>
+        <div class="r"><div class="ic">${ic('mobile')}</div><div class="grow">Push-уведомления<div class="w">${LIVE && TG ? 'Работают в приложении с экрана «Домой», а здесь — через Telegram' : 'Бонусы, новые уровни и подарки на экране телефона'}</div></div><button class="switch ${S.notif.push ? 'on' : ''}" onclick="A.togglePush()"></button></div>
         <div class="r"><div class="ic">${ic('send')}</div><div class="grow">Telegram<div class="w">${LIVE && !S.notif.tgLinked ? 'Войдите через Telegram, чтобы бот присылал сообщения' : 'Сообщения от бота клуба о бонусах и подарках'}</div></div><button class="switch ${S.notif.tg ? 'on' : ''}" onclick="A.toggleTg()"></button></div>
         ${LIVE ? `<div class="r"><div class="ic">${ic('promo')}</div><div class="grow">Акции и новинки<div class="w">Согласие на рекламные сообщения клуба. О ваших бонусах и подарках сообщаем в любом случае</div></div><button class="switch ${S.live && S.live.marketing ? 'on' : ''}" onclick="A.toggleMarketing()"></button></div>` : ''}
       </div>
@@ -688,7 +688,7 @@
       <h3>Бонусы</h3><ul><li>1 бонус = 1 тенге.</li><li>Кэшбэк начисляется на часть покупки, оплаченную деньгами.</li><li>Бонусами можно оплатить до ${MAX_BONUS}% покупки.</li><li>Бонусы не сгорают и действуют в обоих брендах.</li>${WELCOME_MODE === 'register' && WELCOME_BONUS ? `<li>При регистрации — ${fmt(WELCOME_BONUS)} приветственных бонусов: подарок на первый напиток в DearBox, тратятся только в DearBox.</li>` : ''}${BIRTHDAY.enabled ? `<li>В неделю дня рождения — ${BIRTHDAY.cashback}% бонусами вместо процента уровня (${bdayPeriod()}), если дата рождения указана в профиле.</li>` : ''}</ul>
       <h3>Уровни</h3><ul>${LEVELS.map(l => `<li>${esc(l.name)} — от ${fmt(l.from)} ₸ покупок за 12 месяцев: кэшбэк ${l.cb}%</li>`).join('')}</ul>
       <p>Уровень зависит от суммы ваших покупок в WeDrink и DearBox за последние 12 месяцев. Новый уровень действует год; если за этот год сделать ${LEVEL_TERM.renew_visits} ${pokupok(LEVEL_TERM.renew_visits)}, он продлевается ещё на год, иначе опускается на один уровень. Если покупку вернули, уровень пересчитывается по оставшимся покупкам, а невыданный подарок отменённого уровня отменяется.</p>
-      <h3>Сундуки и подарки</h3><p>При переходе на новый уровень вы получаете сундук: новый кэшбэк и подарок в DearBox (на Platinum и Legend — подарок-сюрприз). Подарок каждого уровня выдаётся один раз. Срок действия подарка указан в разделе «Мои подарки».</p><p>Призовой напиток — подарок до 1 000 ₸: если выбрать напиток дороже, разницу гость доплачивает. Подарки не входят в лимит оплаты бонусами (${MAX_BONUS}% чека).</p>
+      <h3>Уровни и подарки</h3><p>При переходе на новый уровень вы получаете больший кэшбэк и подарок в DearBox (на Platinum и Legend — подарок-сюрприз). Подарок каждого уровня выдаётся один раз. Срок действия подарка указан в разделе «Мои подарки».</p><p>Призовой напиток — подарок до 1 000 ₸: если выбрать напиток дороже, разницу гость доплачивает. Подарки не входят в лимит оплаты бонусами (${MAX_BONUS}% чека).</p>
       <h3>Приглашения</h3><p>За друга, который зарегистрировался по вашей ссылке и сделал первую покупку, начисляется ${REFERRAL_BONUS} бонусов.</p>
       <h3>Документы</h3><p>Полные условия — в <a href="#/terms">пользовательском соглашении</a>. Какие данные мы храним, зачем и кому передаём — в <a href="#/privacy">политике конфиденциальности</a>.</p>
     </div></div>`;
@@ -977,8 +977,9 @@
     close: closeModal,
     openChest() {
       const n = nextLevel(); if (!n || !chestReady()) return;
-      const m = modal(`<div id="chestStage"><h3>У вас новый сундук!</h3><p>Нажмите на сундук, чтобы открыть</p>
-        <div class="big-chest" id="bigChest" onclick="A.crack()">${ic('gift')}</div></div>`, true);
+      const m = modal(`<div id="chestStage"><h3>Новый уровень!</h3><p>Нажмите на подарок, чтобы открыть</p>
+        <div class="big-chest" id="bigChest" onclick="A.crack()">${ic('gift')}</div>
+        <button class="btn main" style="margin-top:16px" onclick="A.crack()">Забрать подарок</button></div>`, true);
       m.dataset.lock = '1';
     },
     crack() {
@@ -1096,7 +1097,7 @@
       S.events.push({ e: '💰', text: `Начислено +${bonus} бонусов (${brand === 'wd' ? 'WeDrink' : 'DearBox'})`, at: now() });
       S.ch.visits3 = Math.min((S.ch.visits3 || 0) + 1, 3);
       if (brand === 'db' || (S.hist.some(h => h.brand === 'wd') && S.hist.some(h => h.brand === 'db'))) S.ch.both = 2;
-      if (!wasReady && chestReady()) S.events.push({ e: '🎁', text: 'У вас новый сундук!', at: now() });
+      if (!wasReady && chestReady()) S.events.push({ e: '🎁', text: 'Вы открыли новый уровень!', at: now() });
       save(); toast(`+${bonus} бонусов за покупку на ${fmt(amount)} ₸`);
       if (chestReady()) setTimeout(() => go('home'), 600); else render();
     },
@@ -1254,14 +1255,14 @@
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isAndroid = /android/i.test(navigator.userAgent);
   let deferredPrompt = null;
-  // Чек-лист владельца: предложить иконку мягко — после первой покупки, с инструкцией для iPhone и Android
-  const hasPurchase = () => (S.hist || []).some(h => !h.bonus && !h.refunded);
+  // Иконку на экран «Домой» предлагаем сразу после входа (решение 15.12.2026; раньше — после первой покупки).
+  // Android Chrome — кнопка «Установить» (одно нажатие), iPhone — только вручную через Safari, иначе Apple не даёт.
   function showInstallHint() {
     // Из мини-приложения Telegram добавить на экран «Домой» нельзя — баннер не показываем
-    const el = $('#install'); if (!el || standalone || S.installHidden || TG || !hasPurchase()) return;
+    const el = $('#install'); if (!el || standalone || S.installHidden || TG) return;
     const manual = text => { $('#installText').innerHTML = text; $('#installBtn').style.display = 'none'; el.classList.add('on'); };
     if (deferredPrompt) el.classList.add('on');
-    else if (isIOS) manual('<b>Добавьте клуб на экран «Домой»</b>В Safari: «Поделиться» → «На экран Домой»');
+    else if (isIOS) manual('<b>Добавьте клуб на экран «Домой»</b>Откройте в Safari, нажмите «Поделиться» (квадрат со стрелкой) → «На экран Домой»');
     else if (isAndroid) manual('<b>Добавьте клуб на главный экран</b>В Chrome: ⋮ → «Установить приложение»');
   }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; showInstallHint(); });

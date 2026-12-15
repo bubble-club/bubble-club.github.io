@@ -67,7 +67,7 @@
         ${tile('bonuses', 'Начислено бонусов', fmt(b.issued), pct(b.issued_share) + ' от оборота')}
         ${tile('bonuses', 'Списано бонусами', tg(b.redeemed), 'фактическая стоимость')}
         ${tile('bonuses', 'Стоимость программы', pct(b.program_cost_share), 'оборота оплачено бонусами')}
-        ${tile('levels', 'Уровни', `${topLevel.share}% — ${esc(topLevel.name)}`, `${fmt(lv.chests_waiting)} сундуков ждут`)}
+        ${tile('levels', 'Уровни', `${topLevel.share}% — ${esc(topLevel.name)}`, `${fmt(lv.chests_waiting)} подарков уровня ждут`)}
         ${tile('brands', 'Покупают в обоих', pct(br.both_share), `WeDrink ${pct(br.only_wd_share)} · DearBox ${pct(br.only_db_share)}`)}
         ${tile('brands', 'Переток', `→DB ${fmt(br.flow_period.wd_to_db)} · →WD ${fmt(br.flow_period.db_to_wd)}`, 'впервые купили во втором бренде')}
         ${tile('gifts', 'Подарки', `${fmt(g.used)} из ${fmt(g.issued)}`, 'выдано из открытых за период')}
@@ -119,9 +119,9 @@
       const max = Math.max(...A.levels.distribution.map(d => d.customers));
       return `<h3>Уровни</h3>
         ${A.levels.distribution.map(d => bar(`${d.level}. ${esc(d.name)} · ${d.cashback}%`, d.customers, max, 'var(--wd)', `${fmt(d.customers)} · ${d.share}%`)).join('')}
-        <div class="muted small" style="margin-top:14px">Переходы за период (открытые сундуки)</div><div class="list">
+        <div class="muted small" style="margin-top:14px">Переходы за период (открытые уровни)</div><div class="list">
         ${A.levels.transitions.map(t => row('Уровень ' + t.step, fmt(t.count))).join('')}
-        ${row('Сундуков ждут открытия', fmt(A.levels.chests_waiting), 'уровень достигнут, но сундук не открыт')}</div>`;
+        ${row('Подарков уровня не забрали', fmt(A.levels.chests_waiting), 'уровень достигнут, но гость ещё не открыл его в приложении')}</div>`;
     },
     bonuses: () => {
       const k = A.bonuses.issued_by_kind, names = { cashback: 'Кэшбэк', welcome: 'Приветственные', referral: 'За друзей', manual: 'Вручную', gift: 'Подарки', challenge: 'Челленджи' };
@@ -132,7 +132,7 @@
         ${row('Отменено кэшбэка при возвратах', fmt(A.bonuses.cashback_reversed))}
         ${row('Стоимость программы', pct(A.bonuses.program_cost_share), 'доля оборота, оплаченная бонусами')}
         ${row('Неиспользованный баланс', tg(A.bonuses.liability), 'обязательство на сегодня')}</div>
-        <p>Стоимость подарков из сундуков сюда не входит: у подарков пока нет цены.</p>`;
+        <p>Стоимость подарков уровней сюда не входит: у подарков пока нет цены.</p>`;
     },
     brands: () => `<h3>Бренды</h3>
         ${bar('Только WeDrink', A.brands.only_wd, A.brands.buyers, 'var(--wd)', `${fmt(A.brands.only_wd)} · ${pct(A.brands.only_wd_share)}`)}
@@ -141,7 +141,7 @@
         <div class="muted small" style="margin-top:14px">Переток по месяцам — клиент впервые купил во втором бренде</div><div class="list">
         ${A.brands.flow_by_month.map(m => row(monthName(m.month), `→DearBox ${fmt(m.wd_to_db)} · →WeDrink ${fmt(m.db_to_wd)}`)).join('')}</div>`,
     gifts: () => `<h3>Подарки</h3><div class="list">
-        ${row('Открыто сундуков за период', fmt(A.gifts.issued))}
+        ${row('Открыто уровней за период', fmt(A.gifts.issued))}
         ${row('Подарков выдано на кассе', fmt(A.gifts.used))}
         ${row('Ждут выдачи', fmt(A.gifts.active))}
         ${row('Сгорели неиспользованными', fmt(A.gifts.expired))}

@@ -171,10 +171,15 @@
     async palList() {
       try { palChecks = await api('/admin/paloma/open-checks?brand=' + brand); }
       catch (e) { toast(e.message); return; }
-      modal(`<h3>Открытые чеки · ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h3><div class="list" style="margin-top:8px">${palChecks.length ? palChecks.map((c, i) => `
-        <div class="r tappable" onclick="K.palPick(${i})"><div class="grow"><b>Чек ${esc(c.number || c.id)}</b>${c.table ? ' · стол ' + esc(c.table) : ''}
-          <div class="w">${when(c.opened)} · ${esc(c.lines.join(', ')) || 'без позиций'}</div></div>
-          <b>${fmt(c.due)} ₸</b></div>`).join('')
+      // Каждый чек — карточка с явной кнопкой: раньше строки списка не выглядели нажимаемыми (отзыв 15.12.2026)
+      modal(`<h3>Открытые чеки · ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h3>
+        ${palChecks.length ? `<p class="muted small" style="margin-top:4px">Найдите чек этого клиента — сверьте номер, сумму и напитки — и нажмите «Выбрать этот чек».</p>` : ''}
+        <div style="margin-top:10px">${palChecks.length ? palChecks.map((c, i) => `
+        <div class="card" style="margin-bottom:10px;padding:14px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:17px">Чек ${esc(c.number || c.id)}${c.table ? ' · стол ' + esc(c.table) : ''}</b>
+            <b style="font-size:18px;white-space:nowrap">${fmt(c.due)} ₸</b></div>
+          <div class="muted small" style="margin-top:4px">${when(c.opened)} · ${esc(c.lines.join(', ')) || 'без позиций'}</div>
+          <button class="btn main" style="margin-top:10px;min-height:46px" onclick="K.palPick(${i})">Выбрать этот чек</button></div>`).join('')
         : '<div class="empty">Открытых чеков нет. Пробейте заказ в Paloma и нажмите «Обновить».</div>'}</div>
         <button class="btn ghost" style="margin-top:12px" onclick="K.palList()">Обновить</button>`);
     },

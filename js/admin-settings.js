@@ -212,15 +212,15 @@
           <b>Уровень ${l.n}</b>${lbl('Картинка уровня (необязательно)')}${imgField('lI' + i, l.image, 'img/levels/' + l.n + '.webp')}
           <div class="grid2" style="grid-template-columns:1fr 110px">${'<div>' + lbl('Название уровня') + inp('lN' + i, l.name) + '</div><div>' + lbl('Значок в сообщениях') + inp('lE' + i, l.e) + '</div>'}
           ${'<div>' + lbl('Порог, ₸') + inp('lF' + i, l.from, 'number', i === 0 ? 'disabled' : '') + '</div><div>' + lbl('Кэшбэк, %') + inp('lC' + i, l.cb, 'number') + '</div>'}</div>
-          ${lbl('Подарок в сундуке')}${inp('lG' + i, l.gift.title)}
+          ${lbl('Подарок уровня')}${inp('lG' + i, l.gift.title)}
           ${lbl('Описание подарка (необязательно)')}<textarea class="mini" id="lGD${i}" maxlength="200" rows="2">${esc(l.gift.description || '')}</textarea>
           <div class="grid2"><div>${lbl('Где выдают')}<select class="mini" id="lB${i}">${['WeDrink', 'DearBox', 'WeDrink и DearBox'].map(b =>
             `<option ${b === giftWhere(l.gift.brand) ? 'selected' : ''}>${b}</option>`).join('')}</select></div><div>${lbl('Эмодзи подарка')}${inp('lGE' + i, l.gift.e)}</div></div>
           <div class="grid2"><div>${lbl('Действует, дней')}${inp('lGV' + i, l.gift.valid_days || 30, 'number')}</div>
             <div>${lbl('Или бонусы на баланс')}${inp('lGB' + i, giftBonus(l.gift) || '', 'number', 'placeholder="0"')}</div></div>
-          <p class="muted small" style="margin:4px 0 0">Бонусы больше 0 — сразу зачисляются при открытии сундука, на кассе выдавать нечего.</p>
+          <p class="muted small" style="margin:4px 0 0">Бонусы больше 0 — сразу зачисляются, когда гость открывает новый уровень, на кассе выдавать нечего.</p>
           <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lGS${i}" ${l.gift.surprise ? 'checked' : ''}>
-            Подарок-сюрприз: клиент не видит, что внутри, пока не откроет сундук</label>
+            Подарок-сюрприз: клиент не видит, что внутри, пока не откроет новый уровень</label>
           ${lbl('Картинка подарка (необязательно)')}${imgField('lGI' + i, l.gift.image, '', 56)}</div>`).join('')}
         ${err()}${saveBtn('AdmSet.saveLevels()')}`);
     },
