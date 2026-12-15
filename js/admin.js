@@ -58,10 +58,10 @@
     const big = (label, value, note) => `<div class="card" style="margin-top:10px"><div class="muted small">${label}</div>
       <div style="font-size:22px;font-weight:900;margin-top:4px;letter-spacing:-.5px">${value}</div>${note ? `<div class="muted small" style="margin-top:4px">${note}</div>` : ''}</div>`;
     const pts = d.points;
-    return `<h2 style="margin-top:4px">Каждый день</h2><p class="muted small" style="margin:0 4px">С ${monthDay(d.from)} по ${monthDay(d.to)} — в сравнении с теми же днями прошлого месяца и прошлого года.</p>
+    return `<h2 style="margin-top:4px">Каждый день</h2><p class="muted small" style="margin:0 4px">С ${monthDay(d.from)} по ${monthDay(d.to)} — в сравнении с теми же днями прошлого месяца.</p>
       ${pts.map(p => big(`Выручка ${p.title} · все чеки`, p.revenue == null ? '—' : tg(p.revenue),
         p.revenue == null ? (d.has_sales ? 'нет продаж в отчёте Paloma за этот месяц' : 'подключите отчёты Paloma: «Настройки» → «Касса Paloma» → «Подключить заново»')
-          : [delta(p.vs_prev_month, 'к прошлому месяцу'), p.vs_last_year == null ? 'к прошлому году — нет данных' : delta(p.vs_last_year, 'к прошлому году'), `${fmt(p.orders)} чеков`].filter(Boolean).join(' · '))).join('')}
+          : [delta(p.vs_prev_month, 'к прошлому месяцу'), delta(p.vs_last_year, 'к прошлому году'), `${fmt(p.orders)} чеков`].filter(Boolean).join(' · '))).join('')}
       ${big('Чеки через клуб', pts.map(p => `${p.title} ${p.club_share == null ? '—' : pct(p.club_share)}`).join(' · '),
         pts.map(p => `${p.title}: ${fmt(p.club_checks)}${p.orders != null ? ' из ' + fmt(p.orders) : ''}`).join(' · ') + ' — кассиры предлагают клуб каждому гостю')}
       ${big('Стоимость клуба', tg(d.cost.redeemed), `оплачено бонусами${d.cost.share != null ? ' · ' + pct(d.cost.share) + ' выручки' : d.cost.share_club != null ? ' · ' + pct(d.cost.share_club) + ' оборота клуба' : ''} · начислено ${fmt(d.cost.issued)} бонусов · выдано подарков ${fmt(d.cost.gifts)} (цены подарков пока нет)`)}
