@@ -8,8 +8,17 @@
   let client = null;          // карточка найденного клиента
   let PAL = null;             // подключение Paloma: можно ли выбрать открытый чек
   let palChecks = [];
+  // Названия брендов и выключенный бренд — из настроек владельца (/config)
+  let BR = { wd: { name: 'WeDrink', on: true }, db: { name: 'DearBox', on: true } };
+  const bn = b => (BR[b] && BR[b].name) || (b === 'wd' ? 'WeDrink' : 'DearBox');
+  const brandsOn = () => ['wd', 'db'].filter(b => BR[b].on !== false);
 
   if (!Staff.key()) { app.innerHTML = Staff.loginView('Касса клуба', 'cashier'); return; }
+  api('/config').then(c => {
+    if (c.brands && c.brands.wd) BR = c.brands;
+    if (!brandsOn().includes(brand)) { brand = brandsOn()[0]; store.set('club:brand', brand); }
+    if (client) showClient(); else if (view === 'home') home();
+  }).catch(() => {});
   api('/admin/paloma').then(r => { PAL = r; if (client) showClient(); }).catch(() => {});
   // Кто вошёл и можно ли вводить покупку вручную (владелец выключает, когда чеки идут из Paloma)
   let ME = { role: store.get('club:staffrole') || 'cashier', name: Staff.name(), manual_purchases: true };
@@ -26,8 +35,7 @@
       <div class="bar"><h1 style="padding-left:8px">${title || 'Касса клуба'}${ME.name ? `<span class="muted small" style="display:block;font-weight:500">${esc(ME.name)}</span>` : ''}</h1>
         <button class="icon-btn" onclick="Staff.logout()" title="Выйти" aria-label="Выйти">${Staff.ic('logout')}</button></div>
       <div class="pad">
-        <div class="tabs"><button class="wd ${brand === 'wd' ? 'on' : ''}" onclick="K.brand('wd')">WeDrink</button>
-          <button class="db ${brand === 'db' ? 'on' : ''}" onclick="K.brand('db')">DearBox</button></div>
+        ${brandsOn().length > 1 ? `<div class="tabs">${brandsOn().map(b => `<button class="${b} ${brand === b ? 'on' : ''}" onclick="K.brand('${b}')">${esc(bn(b))}</button>`).join('')}</div>` : ''}
         ${body}
         <div style="height:16px"></div>
       </div>
@@ -95,7 +103,7 @@
         ${c.by_qr || manualOk() ? '<button class="btn brand" style="margin-top:10px" onclick="K.palList()">🧾 Выбрать открытый чек</button>'
           : '<div class="bonus-note" style="background:#FFF6DA;margin-top:10px">Клиент найден по номеру. Чтобы привязать чек, отсканируйте QR из его приложения.</div>'}</div>
       ${manualOk() ? '<p class="muted small" style="margin:10px 4px 0">Если чека нет в списке — проведите покупку вручную:</p>' : ''}` : ''}
-      ${manualOk() ? `<h2>Покупка в ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h2>
+      ${manualOk() ? `<h2>Покупка в ${esc(bn(brand))}</h2>
       <div class="card">
         <div class="field" style="margin-top:0"><label>Номер чека</label><input class="input" id="check" placeholder="как на чеке кассы" autocomplete="off"></div>
         <div class="field"><label>Сумма чека, ₸</label><input class="input" id="total" inputmode="numeric" placeholder="0" oninput="K.preview()"></div>
@@ -172,7 +180,7 @@
       try { palChecks = await api('/admin/paloma/open-checks?brand=' + brand); }
       catch (e) { toast(e.message); return; }
       // Каждый чек — карточка с явной кнопкой: раньше строки списка не выглядели нажимаемыми (отзыв 15.12.2026)
-      modal(`<h3>Открытые чеки · ${brand === 'wd' ? 'WeDrink' : 'DearBox'}</h3>
+      modal(`<h3>Открытые чеки · ${esc(bn(brand))}</h3>
         ${palChecks.length ? `<p class="muted small" style="margin-top:4px">Найдите чек этого клиента — сверьте номер, сумму и напитки — и нажмите «Выбрать этот чек».</p>` : ''}
         <div style="margin-top:10px">${palChecks.length ? palChecks.map((c, i) => `
         <div class="card" style="margin-bottom:10px;padding:14px">

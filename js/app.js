@@ -12,6 +12,14 @@
     { n: 5, from: 150000, cb: 8, name: 'Legend',   e: '👑', gift: { title: 'Подарок-сюрприз', brand: 'DearBox', e: '🎁', surprise: true } },
   ];
   let WELCOME_BONUS = 200;     // приветственные: при регистрации, только в DearBox (решение 03.12.2026)
+  // Бренды и точки из настроек владельца (/config): название, включён ли, контакты точек
+  let BRANDS = { wd: { name: 'WeDrink', on: true }, db: { name: 'DearBox', on: true } };
+  let POINTS = [
+    { name: 'WeDrink', brand: 'wd', about: 'Bubble tea, мороженое', address: 'Кокшетау, ТРЦ «Рио», ул. Сакена Жунусова 7/1, 2 этаж', phone: '+7 701 525 40 36', instagram: 'wedrink.rio.kokshe', gis: '' },
+    { name: 'DearBox', brand: 'db', about: 'Тайский чай, кофе', address: 'Кокшетау, ТРЦ «Рио», ул. Сакена Жунусова 7/1, 2 этаж', phone: '+7 701 525 40 36', instagram: 'dearbox_kokshetau', gis: '' }];
+  const bn = b => (BRANDS[b] && BRANDS[b].name) || (b === 'wd' ? 'WeDrink' : 'DearBox');
+  const brandsOn = () => ['wd', 'db'].filter(b => !BRANDS[b] || BRANDS[b].on !== false);
+  let HUNDREDTH = { enabled: true, every: 100, title: 'Напиток в подарок до 1 000 ₸' };   // акция «каждый N-й участник»
   let WELCOME_MODE = 'register';   // 'profile' — прежнее правило: за заполненный профиль
   let LEVEL_TERM = { months: 12, renew_visits: 10 };   // уровень держится год; столько покупок за год — продление
   let REFERRAL_BONUS = 200;    // пригласившему, после первой покупки друга
@@ -90,7 +98,7 @@
       : { brand: h.brand, place: h.place, at: isoToLocal(h.at), sum: h.total, refunded: h.refunded, items: h.items || [],
         plus: h.plus ?? (h.refunded ? 0 : h.cashback), minus: h.minus ?? (h.refunded ? 0 : h.bonus_used) });
     S.events = events.slice().reverse().map(e => ({ e: e.emoji, text: e.text, at: isoToLocal(e.at) }));
-    S.gifts = gifts.filter(g => !g.expired || g.used).map(g => ({ id: g.id, e: g.emoji, title: g.title, brand: g.brand,
+    S.gifts = gifts.filter(g => !g.expired || g.used).map(g => ({ id: g.id, e: g.emoji, title: g.title, brand: g.brand, src: g.source,
       desc: g.description || '', image: g.image || '',
       until: isoDay(g.valid_until), code: g.code, used: g.used }));
     S.chat = chat.map(m => ({ from: m.author === 'client' ? 'me' : 'them', text: m.text, at: isoToLocal(m.at) }));
@@ -114,6 +122,10 @@
     if (Array.isArray(c.levels) && c.levels.length) LEVELS = c.levels;
     if (c.welcome_bonus != null) WELCOME_BONUS = c.welcome_bonus;
     if (c.welcome_mode) WELCOME_MODE = c.welcome_mode;
+    if (c.hundredth) HUNDREDTH = c.hundredth;
+    if (c.brands && c.brands.wd) BRANDS = c.brands;
+    if (Array.isArray(c.points) && c.points.length) POINTS = c.points;
+    if (!brandsOn().includes(menuBrand)) menuBrand = brandsOn()[0];
     if (c.level_term) LEVEL_TERM = c.level_term;
     if (c.referral_bonus != null) REFERRAL_BONUS = c.referral_bonus;
     if (c.birthday) BIRTHDAY = c.birthday;
@@ -247,7 +259,7 @@
     return '';
   }
   // День рождения — день и месяц, без года (на сервер уходит 2000-ММ-ДД); поле необязательное
-  function bdayField(u, locked) {
+  function bdayField(u, locked, noHint) {
     const b = u.birthday || '', d = b ? +b.slice(8, 10) : 0, m = b ? +b.slice(5, 7) : 0;
     const opts = (n, sel, label) => `<option value="">${label}</option>` + Array.from({ length: n }, (_, i) => i + 1)
       .map(i => `<option value="${i}" ${i === sel ? 'selected' : ''}>${label === 'Месяц' ? MONTHS[i - 1] : i}</option>`).join('');
@@ -255,7 +267,7 @@
       <div style="display:flex;gap:8px"><select class="input" id="bdD" style="flex:1" ${locked ? 'disabled' : ''}>${opts(31, d, 'День')}</select>
       <select class="input" id="bdM" style="flex:2" ${locked ? 'disabled' : ''}>${opts(12, m, 'Месяц')}</select></div>
       <p class="muted small" style="margin:6px 2px 0">${locked ? 'Дата указывается один раз. Ошиблись — напишите в «Книгу жалоб и предложений», владелец исправит.'
-        : BIRTHDAY.enabled ? `Укажите дату рождения и получите ${BIRTHDAY.cashback}% бонусами в неделю дня рождения.` : ''}</p></div>`;
+          : BIRTHDAY.enabled && !noHint ? `Укажите дату рождения и получите ${BIRTHDAY.cashback}% бонусами в неделю дня рождения.` : ''}</p></div>`;
   }
   // '2000-ММ-ДД', '' (не указан) или null (выбрали только день или только месяц, либо 31 апреля)
   function bdayValue() {
@@ -290,6 +302,11 @@
     reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
     promo: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+    plussq: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+    dotsv: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    cup: '<path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/><path d="m12 8 1-6h2"/>',
   };
   const ic = (name, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
   // Фирменная точка: бирюзовая — WeDrink, синяя — DearBox, золотая — сам клуб
@@ -350,6 +367,7 @@
       <div class="perks">
         <div class="perk">${ic('coins')}Кэшбэк от ${LEVELS[0].cb}% до ${LEVELS[LEVELS.length - 1].cb}% бонусами</div>
         ${WELCOME_MODE === 'register' && WELCOME_BONUS ? `<div class="perk">${ic('gift')}${fmt(WELCOME_BONUS)} бонусов на первый напиток в DearBox</div>` : ''}
+        ${HUNDREDTH.enabled ? `<div class="perk">${ic('cup')}Каждый ${HUNDREDTH.every}-й новый участник — напиток в подарок в DearBox</div>` : ''}
         <div class="perk">${ic('gift')}Подарок на каждом новом уровне</div>
         <div class="perk"><span class="pair">${dot('wd')}${dot('db')}</span>Один баланс для WeDrink и DearBox</div>
       </div>
@@ -422,6 +440,59 @@
     </div>`;
   };
 
+  // ---------- Добро пожаловать (решение владельца 14.12.2026) ----------
+  // Сразу после знакомства — до трёх шагов, каждый можно пропустить: значок на экран «Домой», уведомления,
+  // день рождения. Шаги, которые уже сделаны или здесь невозможны, не показываем.
+  function startSteps() {
+    const steps = [];
+    if (!standalone) steps.push('install');
+    // На iPhone push работает только с экрана «Домой», в Telegram — нет (там сообщения шлёт бот)
+    if (!TG && 'Notification' in window && Notification.permission === 'default' && !(isIOS && !standalone)
+        && (!LIVE || (pushSupported() && pushKey()))) steps.push('push');
+    if (BIRTHDAY.enabled && !(S.user || {}).birthday) steps.push('bday');
+    return steps;
+  }
+  // Как добавить значок: Android Chrome — одна кнопка, iPhone — по шагам в Safari, Telegram — открыть в браузере
+  function installHow() {
+    const how = rows => `<div class="how">${rows.map(([i, t], n) => `<div class="st"><span class="n">${n + 1}</span><span class="i">${i}</span><span>${t}</span></div>`).join('')}</div>`;
+    if (standalone) return `<div class="bonus-note">${ic('check')}Клуб уже на экране «Домой»</div>`;
+    if (TG) return `<p class="lead">Из Telegram значок не добавить. Откройте клуб в браузере — входить заново не придётся.</p>
+      <button class="btn main" style="margin-top:16px" onclick="A.openInBrowser()">Открыть в браузере</button>`;
+    if (deferredPrompt) return `<p class="lead">Одно нажатие — и значок клуба появится на экране телефона.</p>
+      <button class="btn main" style="margin-top:16px" onclick="A.install()">Установить</button>`;
+    if (isIOS && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(navigator.userAgent))
+      return `<p class="lead">На iPhone значок добавляется только из Safari. Откройте эту страницу в Safari и вернитесь сюда.</p>`;
+    if (isIOS) return how([[ic('share'), 'Нажмите «Поделиться» внизу экрана Safari'],
+      [ic('plussq'), 'Выберите «На экран Домой» — если не видно, пролистайте список вниз'], [ic('check'), 'Нажмите «Добавить» вверху справа']]);
+    if (isAndroid) return how([[ic('dotsv'), 'Нажмите ⋮ вверху справа в Chrome'],
+      [ic('plussq'), '«Установить приложение» или «Добавить на главный экран»'], [ic('check'), 'Подтвердите — значок появится на экране']]);
+    return `<p class="lead">Откройте клуб на телефоне: на iPhone — в Safari, на Android — в Chrome. Там появится подсказка.</p>`;
+  }
+  V.start = () => {
+    const steps = S.startSteps || [], i = Math.min(S.startStep || 0, steps.length - 1), k = steps[i];
+    const body = {
+      install: `<div class="slide"><div class="art"><img class="art-logo" src="icons/icon-512.png" alt=""></div>
+        <h1>Клуб на экране телефона</h1></div>${installHow()}`,
+      push: `<div class="slide"><div class="art"><div class="big-chest">${ic('bell')}</div></div><h1>Включите уведомления</h1>
+        <p class="lead">Чтобы не пропустить подарок на день рождения и начисление бонусов.</p></div>
+        <button class="btn main" style="margin-top:16px" onclick="A.startPush()">Включить уведомления</button>`,
+      bday: `<div class="slide"><div class="art"><div class="big-chest">${ic('cake')}</div></div><h1>Ваш день рождения</h1>
+        <p class="lead">Укажите дату рождения и получите ${BIRTHDAY.cashback}% бонусами в неделю дня рождения.</p></div>
+        ${bdayField({}, false, true)}<div class="error" id="err"></div>
+        <button class="btn main" style="margin-top:8px" onclick="A.startBday()">Сохранить</button>`,
+    }[k] || '';
+    return `
+    <div class="auth">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="muted small">${steps.length > 1 ? `Шаг ${i + 1} из ${steps.length}` : ''}</span>
+        <button class="link" onclick="A.startDone()">Пропустить всё</button></div>
+      ${body}
+      <div class="spacer"></div>
+      <button class="btn ghost" onclick="A.startSkip('${k}')">${i < steps.length - 1 ? 'Позже' : 'Позже, перейти в клуб'}</button>
+    </div>`;
+  };
+  V.install = () => `${bar('Установить на телефон', 'profile')}<div class="pad"><div class="card">${installHow()}</div>
+    <p class="muted small" style="margin:12px 4px">Значок открывает клуб в одно касание: QR для кассы, бонусы и подарки — без поиска в браузере.</p></div>`;
+
   // ---------- Главная ----------
   V.home = () => {
     const c = cur(), n = nextLevel(), ready = chestReady();
@@ -460,7 +531,7 @@
         <div class="go">${ic('right')}</div>
       </div>` : ''}
 
-      ${LIVE && pushSupported() && pushKey() && !S.pushAsked && !S.notif.push && Notification.permission === 'default' ? `<div class="card next" style="margin-top:12px">
+      ${LIVE && pushSupported() && pushKey() && !S.pushAsked && (!S.pushLater || hasPurchase()) && !S.notif.push && Notification.permission === 'default' ? `<div class="card next" style="margin-top:12px">
         <div class="chest">${ic('bell')}</div><div style="flex:1"><b>Включите уведомления</b><p>Сообщим о начислении бонусов, новом уровне и подарках.</p>
         <button class="btn main sm" style="margin-top:12px" onclick="A.askPush()">Включить</button></div>
         <button class="x-btn" onclick="A.skipPush()" aria-label="Не сейчас">${ic('x')}</button></div>` : ''}
@@ -503,7 +574,7 @@
       <button class="icon-btn ${onlyFavs ? 'liked' : ''}" onclick="A.toggleFavs()" aria-label="Избранное" aria-pressed="${onlyFavs}">${ic('heart')}</button></div></div>
     <div class="pad">
       <div class="search">${ic('search')}<input id="q" placeholder="Найти напиток" value="${esc(menuQuery)}" oninput="A.searchMenu(this.value)"></div>
-      <div class="tabs" style="margin-top:12px"><button class="wd ${menuBrand === 'wd' ? 'on' : ''}" onclick="A.menuTab('wd')">WeDrink</button><button class="db ${menuBrand === 'db' ? 'on' : ''}" onclick="A.menuTab('db')">DearBox</button></div>
+      ${brandsOn().length > 1 ? `<div class="tabs" style="margin-top:12px">${brandsOn().map(b => `<button class="${b} ${menuBrand === b ? 'on' : ''}" onclick="A.menuTab('${b}')">${esc(bn(b))}</button>`).join('')}</div>` : ''}
       <div class="chips"><button class="${menuCat === 'all' ? 'on' : ''}" onclick="A.menuCat('all')">Все</button>${cats.map(([c]) => `<button class="${menuCat === c ? 'on' : ''}" onclick="A.menuCat(${esc(JSON.stringify(c))})">${esc(c)}</button>`).join('')}</div>
       <div id="menuList">${blocks || `<div class="empty">${ic(onlyFavs ? 'heart' : 'search', 'big')}${onlyFavs ? 'В избранном пока пусто.<br>Нажмите на сердечко у напитка.' : 'Ничего не нашли. Попробуйте другое название.'}</div>`}</div>
     </div>`;
@@ -556,7 +627,7 @@
     <div class="top"><h1 class="ptitle">История</h1>
       <button class="icon-btn" onclick="A.go('events')" aria-label="Уведомления">${ic('bell')}</button></div>
     <div class="pad">
-      <div class="chips" style="padding-top:0">${[['all', 'Все'], ['wd', 'WeDrink'], ['db', 'DearBox']].map(([k, t]) => `<button class="${histFilter === k ? 'on' : ''}" onclick="A.histFilter('${k}')">${t}</button>`).join('')}</div>
+      <div class="chips" style="padding-top:0">${[['all', 'Все'], ...brandsOn().map(b => [b, esc(bn(b))])].map(([k, t]) => `<button class="${histFilter === k ? 'on' : ''}" onclick="A.histFilter('${k}')">${t}</button>`).join('')}</div>
       <div class="card list" style="margin-top:12px">${list.length ? list.map(h => h.bonus ? `
         <div class="r"><div class="grow">${dot('club')}${esc(h.title)}
           <div class="w">${h.at}</div></div>${sign(h)}</div>` : `
@@ -615,6 +686,7 @@
         ${row(ic('chat'), 'Книга жалоб и предложений', "A.go('feedback')")}
       </div>
       <div class="card list" style="margin-top:12px">
+        ${standalone ? '' : row(ic('mobile'), 'Установить на телефон', "A.go('install')")}
         ${row(ic('bell'), 'Уведомления', "A.go('settings')")}
         ${row(ic('doc'), 'Правила клуба', "A.go('rules')")}
         ${row(ic('doc'), 'Пользовательское соглашение', "A.go('terms')")}
@@ -689,7 +761,8 @@
       <h3>Уровни</h3><ul>${LEVELS.map(l => `<li>${esc(l.name)} — от ${fmt(l.from)} ₸ покупок за 12 месяцев: кэшбэк ${l.cb}%</li>`).join('')}</ul>
       <p>Уровень зависит от суммы ваших покупок в WeDrink и DearBox за последние 12 месяцев. Новый уровень действует год; если за этот год сделать ${LEVEL_TERM.renew_visits} ${pokupok(LEVEL_TERM.renew_visits)}, он продлевается ещё на год, иначе опускается на один уровень. Если покупку вернули, уровень пересчитывается по оставшимся покупкам, а невыданный подарок отменённого уровня отменяется.</p>
       <h3>Уровни и подарки</h3><p>При переходе на новый уровень вы получаете больший кэшбэк и подарок в DearBox (на Platinum и Legend — подарок-сюрприз). Подарок каждого уровня выдаётся один раз. Срок действия подарка указан в разделе «Мои подарки».</p><p>Призовой напиток — подарок до 1 000 ₸: если выбрать напиток дороже, разницу гость доплачивает. Подарки не входят в лимит оплаты бонусами (${MAX_BONUS}% чека).</p>
-      <h3>Приглашения</h3><p>За друга, который зарегистрировался по вашей ссылке и сделал первую покупку, начисляется ${REFERRAL_BONUS} бонусов.</p>
+      <h3>Приглашения</h3><p>Пригласившему начисляется ${REFERRAL_BONUS} бонусов, когда друг, зарегистрировавшийся по его ссылке или коду, сделает первую покупку. Друг отдельного бонуса не получает — у него приветственные ${fmt(WELCOME_BONUS)} бонусов, которые тратятся только в DearBox.</p>
+      ${HUNDREDTH.enabled ? `<h3>Каждый ${HUNDREDTH.every}-й участник</h3><p>Каждый ${HUNDREDTH.every}-й зарегистрировавшийся участник клуба получает подарок: ${esc(HUNDREDTH.title)}. Подарок появляется в «Мои подарки» сразу после регистрации и выдаётся только в DearBox. Если вы удаляли аккаунт и зарегистрировались снова, повторно в акции не участвуете.</p>` : ''}
       <h3>Документы</h3><p>Полные условия — в <a href="#/terms">пользовательском соглашении</a>. Какие данные мы храним, зачем и кому передаём — в <a href="#/privacy">политике конфиденциальности</a>.</p>
     </div></div>`;
 
@@ -843,7 +916,10 @@
     async linkLogin(token) {
       if (A._linkBusy) return; A._linkBusy = true;
       history.replaceState(null, '', location.pathname + location.search + '#/welcome');   // ссылка одноразовая — убираем из адреса
-      try { const r = await api('/auth/link', { method: 'POST', body: { token: decodeURIComponent(token) } }); await afterLogin(r.session); }
+      try {
+        const r = await api('/auth/link', { method: 'POST', body: { token: decodeURIComponent(token) } }); await afterLogin(r.session);
+        if (/[?&]install=1/.test(location.search)) { history.replaceState(null, '', location.pathname + '#/install'); render(); }
+      }
       catch (e) { toast(e.message); }
       finally { A._linkBusy = false; }
     },
@@ -952,7 +1028,8 @@
     },
     nextSlide() { if (slide < SLIDES.length - 1) { slide++; render(); } else A.finishOnboarding(); },
     finishOnboarding() {
-      S.onboarded = true; save(); go('home');
+      S.onboarded = true; S.startSteps = startSteps(); S.startStep = 0; S.startPending = S.startSteps.length > 0;
+      save(); go(S.startPending ? 'start' : 'home');
       if (WELCOME_MODE === 'profile' && WELCOME_BONUS) setTimeout(() => toast(`+${WELCOME_BONUS} бонусов за профиль`), 400);
     },
 
@@ -1029,7 +1106,7 @@
       const key = JSON.stringify(name).replace(/"/g, '&quot;');
       modal(`<div style="background:${esc(bg)};border-radius:16px;height:${photo ? 220 : 168}px;display:grid;place-items:center;font-size:96px;overflow:hidden;position:relative">${photo ? `<img src="${esc(media(photo))}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">` : esc(e)}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:16px">
-          <div><div class="muted small">${dot(f.b)}${f.b === 'wd' ? 'WeDrink' : 'DearBox'} · ${esc(f.c)}</div><h3 style="margin-top:4px">${esc(name)}</h3></div>
+          <div><div class="muted small">${dot(f.b)}${esc(bn(f.b))} · ${esc(f.c)}</div><h3 style="margin-top:4px">${esc(name)}</h3></div>
           <div class="num" style="font-size:22px;font-weight:600;white-space:nowrap">${from ? 'от ' : ''}${fmt(price)} ₸</div></div>
         ${desc ? `<p style="color:var(--ink)">${esc(desc)}</p>` : ''}
         ${note ? `<p class="${note === 'нет в наличии' ? 'tag-off' : 'tag-hot'}">${note === 'хит' ? 'Хит продаж' : note === 'нет в наличии' ? 'Сейчас нет в наличии' : esc(note)}</p>` : ''}
@@ -1094,7 +1171,7 @@
       const pick = MENU[brand].flatMap(([, items]) => items), it = pick[Math.floor(Math.random() * pick.length)];
       S.hist.unshift({ brand, place: brand === 'wd' ? 'WeDrink' : 'DearBox · ТРЦ «Рио»', at: now(), sum: amount, plus: bonus, minus: 0,
         items: it ? [{ name: it[0], qty: 1, price: amount }] : [] });
-      S.events.push({ e: '💰', text: `Начислено +${bonus} бонусов (${brand === 'wd' ? 'WeDrink' : 'DearBox'})`, at: now() });
+      S.events.push({ e: '💰', text: `Начислено +${bonus} бонусов (${bn(brand)})`, at: now() });
       S.ch.visits3 = Math.min((S.ch.visits3 || 0) + 1, 3);
       if (brand === 'db' || (S.hist.some(h => h.brand === 'wd') && S.hist.some(h => h.brand === 'db'))) S.ch.both = 2;
       if (!wasReady && chestReady()) S.events.push({ e: '🎁', text: 'Вы открыли новый уровень!', at: now() });
@@ -1179,14 +1256,48 @@
       else toast(url);
     },
     contacts() {
-      // Обе точки рядом: ТРЦ «Рио», ул. Сакена Жунусова 7/1, 2 этаж (Кокшетау); один телефон на оба заведения
-      modal(`<h3>Контакты</h3><p>Оба заведения рядом — ТРЦ «Рио», ул. Сакена Жунусова 7/1, 2 этаж, Кокшетау</p>
-        <div class="list" style="margin-top:8px">
-        <div class="r"><div class="ic">${dot('wd')}</div><div class="grow"><b>WeDrink</b><div class="w">Bubble tea, мороженое</div></div><a class="link" href="https://www.instagram.com/wedrink.rio.kokshe" target="_blank" rel="noopener">Instagram</a></div>
-        <div class="r"><div class="ic">${dot('db')}</div><div class="grow"><b>DearBox</b><div class="w">Тайский чай, кофе</div></div><a class="link" href="https://www.instagram.com/dearbox_kokshetau" target="_blank" rel="noopener">Instagram</a></div>
-        <div class="r"><div class="ic">${ic('phone')}</div><div class="grow"><b>+7 701 525 40 36</b><div class="w">Телефон WeDrink и DearBox</div></div><a class="link" href="tel:+77015254036">Позвонить</a></div>
-      </div>
-      <a class="btn ghost" style="margin-top:12px;text-decoration:none" href="https://2gis.kz/kokshetau/search/${encodeURIComponent('ТРЦ Рио Сакена Жунусова 7/1')}" target="_blank" rel="noopener">Открыть на карте 2ГИС</a>`);
+      // Точки из настроек владельца («Настройки» → «Точки»): адрес, телефон, Instagram, 2ГИС
+      const pts = POINTS.filter(p => brandsOn().includes(p.brand));
+      const tel = p => p.phone ? `<a class="link" href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}">${esc(p.phone)}</a>` : '';
+      const map = p => p.gis || 'https://2gis.kz/search/' + encodeURIComponent(p.address || p.name);
+      modal(`<h3>Контакты</h3><div class="list" style="margin-top:8px">${pts.map(p => `
+        <div class="r" style="align-items:flex-start"><div class="ic">${dot(p.brand)}</div><div class="grow"><b>${esc(p.name)}</b>
+          <div class="w">${esc([p.about, p.address].filter(Boolean).join(' · '))}</div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">${tel(p)}
+            ${p.instagram ? `<a class="link" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}
+            <a class="link" href="${esc(map(p))}" target="_blank" rel="noopener">2ГИС</a></div></div></div>`).join('')}</div>`);
+    },
+    startNext() {
+      S.startStep = (S.startStep || 0) + 1;
+      if (S.startStep >= (S.startSteps || []).length) { A.startDone(); return; }
+      save(); render(); window.scrollTo(0, 0);
+    },
+    startDone() { S.startPending = false; save(); go('home'); },
+    // Отказался от уведомлений — предложим ещё один раз, после первой покупки (карточка на главной)
+    startSkip(k) { if (k === 'push') S.pushLater = true; A.startNext(); },
+    async startPush() {
+      try {
+        if (LIVE) { await enablePush(); S.notif.push = true; }
+        else S.notif.push = (await Notification.requestPermission()) === 'granted';
+        if (S.notif.push) toast('Готово, сообщим о бонусах и подарках');
+      } catch (e) { toast(e.message); }
+      S.pushAsked = true; A.startNext();
+    },
+    startBday() {
+      const bd = bdayValue();
+      if (bd === null) { $('#err').textContent = 'Выберите и день, и месяц рождения'; return; }
+      if (!bd) { A.startNext(); return; }
+      const u = S.user || {};
+      if (!LIVE) { u.birthday = bd; save(); A.startNext(); return; }
+      api('/me/profile', { method: 'PUT', body: { name: u.name || '', birthday: bd, gender: u.gender || '' } })
+        .then(() => sync()).then(() => A.startNext()).catch(e => { $('#err').textContent = e.message; });
+    },
+    // Из Telegram значок не добавить: открываем клуб в браузере по одноразовой ссылке входа (10 минут)
+    async openInBrowser() {
+      try {
+        const r = await api('/me/login-link', { method: 'POST' });
+        TG.openLink(location.origin + location.pathname + '?install=1#/login/' + encodeURIComponent(r.token));
+      } catch (e) { toast(e.message); }
     },
     install() {
       if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(c => { deferredPrompt = null; if (c.outcome === 'accepted') A.hideInstall(); }); }
@@ -1211,7 +1322,8 @@
     else if (S.user && LIVE && S.live && S.live.consentRequired && !DOCS.includes(route)) route = 'consent';
     else if (S.user && !S.profileDone && !DOCS.includes(route)) route = 'setup';
     else if (S.user && S.profileDone && !S.onboarded && !DOCS.includes(route)) route = 'onboarding';
-    else if (S.user && ['welcome', 'phone', 'otp', 'setup', 'onboarding', 'consent'].includes(route)) route = 'home';
+    else if (S.user && S.startPending && !DOCS.includes(route)) route = 'start';
+    else if (S.user && ['welcome', 'phone', 'otp', 'setup', 'onboarding', 'consent', 'start'].includes(route)) route = 'home';
     if (route === 'otp' && !otpCode && !otpSent) route = 'phone';
     if (route === 'login') { if (arg && LIVE) A.linkLogin(arg); route = S.user ? 'home' : 'welcome'; }
     if (!V[route]) route = 'home';
@@ -1231,7 +1343,7 @@
     }
     if (route === 'feedback') { const c = $('#chat'); window.scrollTo(0, document.body.scrollHeight); }
     if (route === 'otp') { const f = document.querySelector('.otp input'); if (f) f.focus(); startResend(); }
-    if (route === 'home') showInstallHint();
+    if (route === 'home') { showInstallHint(); showJubilee(); }
     document.title = 'Bubble Club';
   }
   let resendTimer;
@@ -1257,6 +1369,17 @@
   let deferredPrompt = null;
   // Иконку на экран «Домой» предлагаем сразу после входа (решение 15.12.2026; раньше — после первой покупки).
   // Android Chrome — кнопка «Установить» (одно нажатие), iPhone — только вручную через Safari, иначе Apple не даёт.
+  const hasPurchase = () => (S.hist || []).some(h => !h.bonus && !h.refunded);
+  // «Каждый N-й участник»: подарок дают при регистрации — поздравляем один раз (номер участника не показываем)
+  function showJubilee() {
+    const g = (S.gifts || []).find(x => x.src === 'hundredth' && !x.used);
+    if (!g || (S.jubSeen || []).includes(g.id) || document.querySelector('.modal')) return;
+    S.jubSeen = (S.jubSeen || []).concat(g.id); save();
+    modal(`<div style="text-align:center"><div class="big-chest">${ic('cup')}</div><h3>Вы юбилейный участник клуба!</h3>
+      <p>Напиток в подарок ждёт вас в DearBox. Он уже в «Мои подарки» — покажите его на кассе DearBox.</p>
+      <button class="btn main" style="margin-top:16px" onclick="A.close();A.go('gifts')">Мои подарки</button>
+      <button class="btn ghost" style="margin-top:8px" onclick="A.close()">Позже</button></div>`);
+  }
   function showInstallHint() {
     // Из мини-приложения Telegram добавить на экран «Домой» нельзя — баннер не показываем
     const el = $('#install'); if (!el || standalone || S.installHidden || TG) return;
@@ -1265,7 +1388,10 @@
     else if (isIOS) manual('<b>Добавьте клуб на экран «Домой»</b>Откройте в Safari, нажмите «Поделиться» (квадрат со стрелкой) → «На экран Домой»');
     else if (isAndroid) manual('<b>Добавьте клуб на главный экран</b>В Chrome: ⋮ → «Установить приложение»');
   }
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; showInstallHint(); });
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferredPrompt = e; showInstallHint();
+    if (/^#\/(start|install)$/.test(location.hash) && !typing()) render();   // кнопка «Установить» вместо подсказки
+  });
   window.addEventListener('appinstalled', () => A.hideInstall());
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
 

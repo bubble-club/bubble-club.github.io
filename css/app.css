@@ -365,3 +365,11 @@ textarea.mini { resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .splash { display: none; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Как добавить значок на экран «Домой»: шаги с номером и значком */
+.how { margin-top: 16px; }
+.how .st { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+.how .st:first-child { border-top: 0; }
+.how .n { flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.how .i { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--gold-soft); display: grid; place-items: center; }
+.how .i .ico { width: 22px; height: 22px; }

@@ -9,6 +9,14 @@
   let STAFF = [];                              // сотрудники с личными логинами
   let shell = null;
 
+  // Автосообщения (app/automsg.py на сервере): когда уходит каждое и какие слова подставляются
+  const AUTO = [
+    ['newbie', 'Новичок без покупки', 'Через 3 дня после регистрации, если не было покупки. Только тем, кто согласился на акции.', '{welcome} — приветственные бонусы'],
+    ['miss', 'Мы скучаем', 'Нет покупок 31, 60 и 90 дней. Только тем, кто согласился на акции.', '{balance} — бонусы на счёте'],
+    ['dearbox', 'Загляните в DearBox', 'Гостю, который покупает только в WeDrink, — один раз. Только тем, кто согласился на акции.', ''],
+    ['near_level', 'Близко к уровню', 'Осталось не больше 20% пути до следующего уровня. Не чаще раза в 2 недели.', '{left} — сколько ₸ осталось, {level} — уровень'],
+    ['birthday_day', 'Поздравление в день рождения', 'В сам день рождения, утром после 10:00.', '{cashback} — подарочный %, {until} — до какого числа'],
+  ];
   const KINDS = { visits: 'Количество покупок', spend: 'Сумма покупок, ₸', both_brands: 'Купить в обоих брендах' };
   const COLORS = ['linear-gradient(135deg,#12A89D,#0B7F77)', 'linear-gradient(135deg,#12A89D,#1E3FB4)',
     'linear-gradient(135deg,#F2A23A,#E8870E)', 'linear-gradient(135deg,#E5484D,#B4237A)', 'linear-gradient(135deg,#7B5CF5,#4A2FC1)'];
@@ -83,6 +91,7 @@
         + (c.bonus_payments ? '' : '<div class="r"><div class="grow">Тратить бонусы<div class="w">пока Paloma не включила оплату в чек — кассир делает скидку на сумму бонусов</div></div><b style="color:var(--ok)">скидкой</b></div>')
         + `<div class="r"><div class="grow">Последняя сверка чеков</div><b>${c.synced_at ? Staff.when(c.synced_at) : '—'}</b></div>` : ''}</div>
       ${c.last_error ? `<p class="small" style="color:var(--bad);margin-top:6px">${esc(c.last_error)}</p>` : ''}
+      ${c.sales_error ? `<p class="small" style="color:var(--bad);margin-top:6px">Отчёт о продажах: ${esc(c.sales_error)}</p>` : c.sales_at ? `<p class="muted small" style="margin-top:6px">Отчёт о продажах обновлён: ${Staff.when ? Staff.when(c.sales_at) : esc(c.sales_at)}</p>` : ''}
       ${c.connected && !c.locations.length ? `<p class="small" style="color:var(--bad);margin-top:6px">Paloma не прислала ни одной точки.
         Создайте заведение (точку) в этом кабинете Paloma, затем нажмите «Бренды точек» — список обновится.</p>` : ''}
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${c.connected
@@ -129,8 +138,17 @@
           ? `Подарочный кэшбэк ${b.cashback}% за ${b.days} дн. до и после дня рождения клиента (если он выше кэшбэка уровня). Начисляется автоматически. Напоминания: за 5 дней до начала, в первый день и в сам день рождения.`
           : 'Выключено.'}</p>`, edit('AdmSet.birthday()'))}
       ${card('Каждый N-й участник', `<p class="muted small" style="margin-top:8px">${S.hundredth && S.hundredth.enabled
-          ? `Каждый ${S.hundredth.every}-й клиент (по первой покупке) получает подарок: ${esc(S.hundredth.title)}. Вам придёт сообщение в Telegram. Счётчик и победители — в «Аналитике».`
+          ? `Каждый ${S.hundredth.every}-й клиент (по регистрации) получает подарок: ${esc(S.hundredth.title)}. Вам придёт сообщение в Telegram. Счётчик и победители — в «Аналитике».`
           : 'Выключено.'}</p>`, edit('AdmSet.hundredth()'))}
+      ${card('Бренды', `<div class="list">${['wd', 'db'].map(k => { const b = (S.brands || {})[k] || {}; return `<div class="r">
+          <div class="grow">${esc(b.name || k)}<div class="w">${k === 'wd' ? 'бирюзовый' : 'синий'} · ${b.on ? 'работает' : 'отключён — касса не принимает покупки, гости его не видят'}</div></div></div>`; }).join('')}</div>`, edit('AdmSet.brands()'))}
+      ${card('Точки', `<div class="list">${(S.points || []).map((p, i) => `<div class="r tappable" onclick="AdmSet.point(${i})">
+          <div class="grow">${esc(p.name)}<div class="w">${esc(((S.brands || {})[p.brand] || {}).name || p.brand)} · ${esc(p.address || 'адрес не указан')}${p.paloma ? ' · касса Paloma привязана' : ''}</div></div><div class="go">›</div></div>`).join('')
+          || '<p class="muted small">Точек нет — в приложении пустой экран «Контакты».</p>'}</div>
+          <p class="muted small" style="margin-top:8px">Точки показываются гостям в «Профиль» → «Контакты точек».</p>`, `<button class="chipbtn" onclick="AdmSet.point()">+ Новая</button>`)}
+      ${card('Автосообщения гостям', `<p class="muted small" style="margin-top:8px">Уходят сами — в Telegram, push и в уведомления приложения. В лимит рассылок не входят.</p>
+        <div class="list">${AUTO.map(([k, t, when]) => { const m = (S.auto_messages || {})[k] || {}; return `<div class="r tappable" onclick="AdmSet.autoMsg('${k}')">
+          <div class="grow">${t}<div class="w">${esc(when)}</div></div><b style="font-size:13px;color:${m.on ? 'var(--ok, #1a8a5a)' : 'var(--muted)'}">${m.on ? 'включено' : 'выключено'}</b></div>`; }).join('')}</div>`, '')}
       ${card('Челленджи', `<div class="list">${CH.length ? CH.map(ch => { const [st, color] = status(ch); return `<div class="r tappable" onclick="AdmSet.challenge(${ch.id})">
           <div class="grow">${esc(ch.emoji)} ${esc(ch.title)}<div class="w">${day(ch.starts_on)} — ${day(ch.ends_on)} · выполнили ${fmt(ch.completed)} ·
           награда: ${esc(ch.reward_label)}</div></div><b style="color:${color};font-size:13px">${st}</b></div>`; }).join('')
@@ -243,9 +261,61 @@
         ${lbl('Бонусами можно оплатить не больше, % чека')}${inp('mB', S.max_bonus_percent ?? 50, 'number')}${err()}${saveBtn('AdmSet.saveBonuses()')}`);
     },
     async saveBonuses() { await save({ welcome_bonus: num('wB'), welcome_mode: 'register', referral_bonus: num('rB'), max_bonus_percent: num('mB') }); },
+    brands() {
+      const b = S.brands || {};
+      modal(`<h3>Бренды</h3><p>Название видят гости и кассиры. Отключённый бренд прячется в приложении и на кассе, покупки в нём не принимаются. Добавить новый бренд можно будет в версии для других сетей.</p>
+        ${['wd', 'db'].map(k => `${lbl(k === 'wd' ? 'Бренд 1 (бирюзовый)' : 'Бренд 2 (синий)')}
+          <div style="display:flex;gap:10px;align-items:center">${inp('bN' + k, (b[k] || {}).name || '', 'text', 'maxlength="30"')}
+          <button class="switch ${(b[k] || {}).on !== false ? 'on' : ''}" id="bO${k}" onclick="this.classList.toggle('on')" aria-label="Работает"></button></div>`).join('')}
+        ${err()}${saveBtn('AdmSet.saveBrands()')}`);
+    },
+    async saveBrands() {
+      await save({ brands: Object.fromEntries(['wd', 'db'].map(k => [k, { name: val('bN' + k), on: $('#bO' + k).classList.contains('on') }])) });
+    },
+    point(i) {
+      const p = i == null ? { name: '', brand: 'wd', about: '', address: '', phone: '', instagram: '', gis: '', paloma: '' } : S.points[i];
+      const locs = ((PAL && PAL.connections) || []).flatMap(c => (c.locations || []).map(l => [l.key, `${c.account || c.account_id} · ${l.name}`]));
+      const opt = (v, t, sel) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`;
+      modal(`<h3>${i == null ? 'Новая точка' : esc(p.name)}</h3>
+        ${lbl('Название')}${inp('ptN', p.name, 'text', 'maxlength="60"')}
+        ${lbl('Бренд')}<select class="mini" id="ptB">${['wd', 'db'].map(k => opt(k, ((S.brands || {})[k] || {}).name || k, p.brand)).join('')}</select>
+        ${lbl('Что здесь (необязательно)')}${inp('ptA', p.about, 'text', 'maxlength="80" placeholder="Bubble tea, мороженое"')}
+        ${lbl('Адрес')}${inp('ptD', p.address, 'text', 'maxlength="160"')}
+        ${lbl('Телефон')}${inp('ptP', p.phone, 'tel', 'maxlength="30"')}
+        ${lbl('Instagram — имя аккаунта')}${inp('ptI', p.instagram, 'text', 'maxlength="60" placeholder="wedrink.rio.kokshe"')}
+        ${lbl('Ссылка 2ГИС (необязательно)')}${inp('ptG', p.gis, 'url', 'maxlength="300" placeholder="https://2gis.kz/…"')}
+        ${lbl('Точка кассы Paloma')}<select class="mini" id="ptK">${opt('', 'не привязана', p.paloma)}${locs.map(([v, t]) => opt(v, t, p.paloma)).join('')}</select>
+        ${err()}${saveBtn(`AdmSet.savePoint(${i == null ? 'null' : i})`)}
+        ${i == null ? '' : `<button class="btn ghost" style="color:var(--bad)" onclick="AdmSet.delPoint(${i})">Удалить точку</button>`}`);
+    },
+    async savePoint(i) {
+      const p = { name: val('ptN'), brand: $('#ptB').value, about: val('ptA'), address: val('ptD'), phone: val('ptP'),
+        instagram: val('ptI'), gis: val('ptG'), paloma: $('#ptK').value };
+      const list = (S.points || []).slice();
+      if (i == null) list.push(p); else list[i] = p;
+      await save({ points: list });
+    },
+    async delPoint(i) {
+      if (!confirm(`Удалить точку «${S.points[i].name}»?`)) return;
+      await save({ points: S.points.filter((_, n) => n !== i) });
+    },
+    autoMsg(k) {
+      const [, t, when, words] = AUTO.find(a => a[0] === k), m = (S.auto_messages || {})[k] || { on: true, text: '' };
+      modal(`<h3>${t}</h3><p>${esc(when)}</p>
+        <div class="r" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b>Включено</b>
+          <button class="switch ${m.on ? 'on' : ''}" id="amOn" onclick="this.classList.toggle('on')"></button></div>
+        ${lbl('Текст сообщения')}<textarea class="mini" id="amT" maxlength="500" rows="5">${esc(m.text)}</textarea>
+        <p class="muted small" style="margin:4px 0 0">Можно вставить: {name} — «, Имя» гостя (или ничего, если имени нет)${words ? '; ' + esc(words) : ''}.</p>
+        ${err()}${saveBtn(`AdmSet.saveAutoMsg('${k}')`)}`);
+    },
+    async saveAutoMsg(k) {
+      const all = JSON.parse(JSON.stringify(S.auto_messages || {}));
+      all[k] = { on: $('#amOn').classList.contains('on'), text: val('amT') };
+      await save({ auto_messages: all });
+    },
     hundredth() {
       const h = S.hundredth || { enabled: true, every: 100, title: '' };
-      modal(`<h3>Каждый N-й участник</h3><p>Считаются клиенты, которые сделали первую покупку. Номер клиенту не показываем — он просто получает подарок, а вам приходит сообщение.</p>
+      modal(`<h3>Каждый N-й участник</h3><p>Считаются клиенты по регистрации (вернувшиеся после удаления аккаунта — нет). Подарок выдаётся только в DearBox. Номер клиенту не показываем — он видит «Вы юбилейный участник клуба!», а вам приходит сообщение.</p>
         <div class="r" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b>Включено</b>
           <button class="switch ${h.enabled ? 'on' : ''}" id="hOn" onclick="this.classList.toggle('on')"></button></div>
         ${lbl('Каждый N-й')}${inp('hN', h.every, 'number', 'min="2"')}${lbl('Подарок')}${inp('hT', h.title, 'text', 'maxlength="60"')}

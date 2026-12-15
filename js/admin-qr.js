@@ -161,7 +161,12 @@
     c.fillStyle = '#111';
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (qr.isDark(y, x)) c.fillRect(ox + x * cell, oy + y * cell, cell, cell);
     c.font = `500 ${Math.round(11 * K)}px ${HEAD}`; c.fillStyle = '#9A9A9A'; c.textAlign = 'center';
-    c.fillText(tag, 445 * K, 1322 * K); c.textAlign = 'left';
+    c.fillText(tag, 445 * K, 1322 * K);
+    // акция «каждый N-й участник» — строка под QR (решение владельца 14.12.2026)
+    const h = cfg && cfg.hundredth;
+    if (!h || h.enabled) { c.font = `700 ${Math.round(25 * K)}px ${HEAD}`; c.fillStyle = '#0D2322';
+      c.fillText(`Каждый ${(h && h.every) || 100}-й новый участник — напиток в подарок в DearBox`, 445 * K, 1380 * K); }
+    c.textAlign = 'left';
   }
 
   async function draw(canvas) {
@@ -196,6 +201,8 @@
     const lv = (cfg && cfg.levels) || [], top = lv.length ? lv[lv.length - 1].cb : 8, wb = cfg && cfg.welcome_bonus != null ? cfg.welcome_bonus : 200;
     c.fillStyle = '#fff'; c.font = `700 66px ${FONT}`; c.fillText(`Кэшбэк до ${top}% бонусами`, X + 70, Y + 340);
     if (wb) { c.font = `500 42px ${FONT}`; c.fillStyle = 'rgba(255,255,255,.92)'; c.fillText(`${wb} бонусов на первый напиток в DearBox`, X + 70, Y + 404); }
+    const hh = cfg && cfg.hundredth;
+    if (!hh || hh.enabled) { c.font = `500 34px ${FONT}`; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(`Каждый ${(hh && hh.every) || 100}-й новый участник — напиток в подарок`, X + 70, Y + 456); }
 
     // QR в белой карточке
     const qr = qrcode(0, 'M'); qr.addData(link()); qr.make();

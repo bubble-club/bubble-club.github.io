@@ -51,11 +51,32 @@
     </svg><div class="muted small" style="display:flex;justify-content:space-between"><span>${day(points[0].date)}</span><span>${day(points[points.length - 1].date)}</span></div>`;
   }
 
+  // Каждый день — 6 показателей (решение владельца 14.12.2026): месяц с 1-го числа по сегодня
+  const delta = (v, label) => v == null ? '' : `<span style="color:${v >= 0 ? 'var(--ok, #1a8a5a)' : 'var(--bad)'}">${v > 0 ? '+' : ''}${pct(v)}</span> ${label}`;
+  function dailyBlock(d) {
+    if (!d) return '';
+    const big = (label, value, note) => `<div class="card" style="margin-top:10px"><div class="muted small">${label}</div>
+      <div style="font-size:22px;font-weight:900;margin-top:4px;letter-spacing:-.5px">${value}</div>${note ? `<div class="muted small" style="margin-top:4px">${note}</div>` : ''}</div>`;
+    const pts = d.points;
+    return `<h2 style="margin-top:4px">Каждый день</h2><p class="muted small" style="margin:0 4px">С ${monthDay(d.from)} по ${monthDay(d.to)} — в сравнении с теми же днями прошлого месяца и прошлого года.</p>
+      ${pts.map(p => big(`Выручка ${p.title} · все чеки`, p.revenue == null ? '—' : tg(p.revenue),
+        p.revenue == null ? (d.has_sales ? 'нет продаж в отчёте Paloma за этот месяц' : 'подключите отчёты Paloma: «Настройки» → «Касса Paloma» → «Подключить заново»')
+          : [delta(p.vs_prev_month, 'к прошлому месяцу'), p.vs_last_year == null ? 'к прошлому году — нет данных' : delta(p.vs_last_year, 'к прошлому году'), `${fmt(p.orders)} чеков`].filter(Boolean).join(' · '))).join('')}
+      ${big('Чеки через клуб', pts.map(p => `${p.title} ${p.club_share == null ? '—' : pct(p.club_share)}`).join(' · '),
+        pts.map(p => `${p.title}: ${fmt(p.club_checks)}${p.orders != null ? ' из ' + fmt(p.orders) : ''}`).join(' · ') + ' — кассиры предлагают клуб каждому гостю')}
+      ${big('Стоимость клуба', tg(d.cost.redeemed), `оплачено бонусами${d.cost.share != null ? ' · ' + pct(d.cost.share) + ' выручки' : d.cost.share_club != null ? ' · ' + pct(d.cost.share_club) + ' оборота клуба' : ''} · начислено ${fmt(d.cost.issued)} бонусов · выдано подарков ${fmt(d.cost.gifts)} (цены подарков пока нет)`)}
+      ${big('Вернулись за 30 дней', d.returned.share == null ? '—' : pct(d.returned.share),
+        d.returned.new ? `${fmt(d.returned.came_back)} из ${fmt(d.returned.new)} новых гостей купили второй раз в течение 30 дней` : 'нужны гости, у которых первая покупка была 30–60 дней назад')}
+      ${big('Приглашённые друзья', `${fmt(d.referrals.bought)} из ${fmt(d.referrals.invited)}`, `сделали первую покупку · за месяц пригласили ${fmt(d.referrals.invited_month)}`)}
+      ${big('Переток WeDrink → DearBox', fmt(d.flow.wd_to_db_month) + ' за месяц', `всего ${fmt(d.flow.wd_to_db)} гостей WeDrink впервые купили в DearBox`)}
+      <h2>Раз в месяц</h2>`;
+  }
+
   async function stats() {
     A = await api('/admin/analytics?days=' + period);
     const c = A.clients, s = A.sales, b = A.bonuses, br = A.brands, g = A.gifts, r = A.referrals, lv = A.levels;
     const topLevel = lv.distribution.reduce((m, d) => d.customers > m.customers ? d : m, lv.distribution[0]);
-    shell(`<div class="chips" style="padding-top:2px">${PERIODS.map(([d, t]) => `<button class="${d === period ? 'on' : ''}" onclick="Adm.period(${d})">${t}</button>`).join('')}</div>
+    shell(`${dailyBlock(A.daily)}<div class="chips" style="padding-top:2px">${PERIODS.map(([d, t]) => `<button class="${d === period ? 'on' : ''}" onclick="Adm.period(${d})">${t}</button>`).join('')}</div>
       <div class="card" style="margin-top:10px;cursor:pointer" onclick="Adm.detail('sales')">
         <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="muted small">Оборот участников клуба</div><b>${tg(s.turnover)}</b></div>
         <div style="margin-top:8px">${chart(A.timeline, 'turnover', 'var(--wd)')}</div></div>
@@ -73,7 +94,6 @@
         ${tile('gifts', 'Подарки', `${fmt(g.used)} из ${fmt(g.issued)}`, 'выдано из открытых за период')}
         ${tile('referrals', 'Рефералы', `${fmt(r.converted)} из ${fmt(r.invited)}`, `купили · конверсия ${pct(r.conversion)}`)}
         ${A.birthdays ? tile('birthdays', 'Именинники месяца', fmt(A.birthdays.this_month), `${fmt(A.birthdays.used)} воспользовались · ${pct(A.birthdays.used_share)}`) : ''}
-        ${tile('favorites', 'Избранные напитки', A.favorites[0] ? esc(A.favorites[0].item) : '—', A.favorites[0] ? `в избранном у ${fmt(A.favorites[0].count)}` : 'пока пусто')}
         ${A.sources ? tile('sources', 'Источники', A.sources[0] ? esc(A.sources[0].source) : '—', A.sources[0] ? `${fmt(A.sources[0].customers)} клиентов · метки ссылок` : '') : ''}
         ${A.hundredth && A.hundredth.enabled ? tile('hundredth', `Каждый ${fmt(A.hundredth.every)}-й`, `${fmt(A.hundredth.members)} участников`, `до подарка ещё ${fmt(A.hundredth.next_in)} · получили ${fmt(A.hundredth.winners.length)}`) : ''}
         ${tile('challenges', 'Челленджи', `${fmt(A.challenges.completed)} выполнили`, `${fmt(A.challenges.participants)} участвуют · +${fmt(A.challenges.bonus_paid)} бонусов`)}
@@ -168,9 +188,20 @@
     items: () => `<h3>Популярные позиции</h3><div class="list">${A.receipt_items.items.map((i, n) => row(`${n + 1}. ${esc(i.name)}`, fmt(i.qty) + ' шт.', tg(i.revenue))).join('')}</div>`,
   };
 
+  // Группы гостей и рассылка по группе (решение владельца 14.12.2026; сервер — app/groups.py)
+  let GR = null;
+  function groupsCard() {
+    if (!GR) return '';
+    return `<div class="card" style="margin-top:4px"><div style="display:flex;justify-content:space-between;align-items:center">
+        <b>Группы гостей</b><button class="link" onclick="Adm.journal()">Журнал рассылок</button></div>
+      <div class="list" style="margin-top:6px">${GR.groups.map(g => `<div class="r tappable" onclick="Adm.group('${g.key}')">
+        <div class="grow">${esc(g.title)}<div class="w">${esc(g.hint)}</div></div><b>${fmt(g.count)}</b><div class="go">›</div></div>`).join('')}</div></div>`;
+  }
+
   async function customers(q = '') {
-    const rows = await api('/admin/customers?q=' + encodeURIComponent(q));
-    shell(`<div class="search"><span>🔍</span><input id="q" placeholder="Имя или телефон" value="${esc(q)}" onkeydown="if(event.key==='Enter')Adm.search()"></div>
+    const [rows, gr] = await Promise.all([api('/admin/customers?q=' + encodeURIComponent(q)), q ? null : api('/admin/groups').catch(() => null)]);
+    if (gr) GR = gr;
+    shell(`${q ? '' : groupsCard()}<div class="search" style="margin-top:12px">${Staff.ic('search')}<input id="q" placeholder="Имя или телефон" value="${esc(q)}" onkeydown="if(event.key==='Enter')Adm.search()"></div>
       <div class="card list" style="margin-top:12px">${rows.length ? rows.map(c => `
         <div class="r tappable" onclick="Adm.customer('${Staff.arg(c.phone)}')"><div class="grow">${esc(c.name || 'Без имени')} ${c.telegram ? '✈️' : ''}
           <div class="w">+7 ${c.phone} · уровень ${c.level} · покупок на ${fmt(c.spent)} ₸</div></div>
@@ -230,6 +261,58 @@
       try { await ({ stats, customers, chats, purchases, settings: () => AdmSettings.render(shell) })[t](); } catch (e) { if (e.status === 403) { Staff.store.set('club:staffkey', ''); location.reload(); } else fail(e); }
     },
     search() { customers($('#q').value).catch(fail); },
+    async group(key) {
+      const g = GR.groups.find(x => x.key === key);
+      try {
+        const rows = await api('/admin/groups/' + key);
+        modal(`<h3>${esc(g.title)} · ${fmt(rows.length)}</h3><p class="muted small">${esc(g.hint)}</p>
+          ${rows.length ? `<button class="btn main" style="margin-top:12px" onclick="Adm.writeGroup('${key}')">Написать группе</button>` : ''}
+          <div class="list" style="margin-top:12px;max-height:50vh;overflow-y:auto">${rows.length ? rows.map(c => `
+            <div class="r tappable" onclick="Staff.close();Adm.customer('${Staff.arg(c.phone)}')"><div class="grow">${esc(c.name || 'Без имени')} ${c.telegram ? '✈️' : ''}
+              <div class="w">+7 ${c.phone} · покупок на ${fmt(c.spent)} ₸${c.marketing ? '' : ' · без согласия на рассылки'}</div></div>
+              <div style="text-align:right"><b>${fmt(c.balance)}</b><div class="w">бонусов</div></div></div>`).join('') : '<div class="empty">В этой группе пока никого</div>'}</div>`);
+      } catch (e) { toast(e.message); }
+    },
+    writeGroup(key) {
+      const g = GR.groups.find(x => x.key === key);
+      modal(`<h3>Сообщение группе «${esc(g.title)}»</h3>
+        <p class="muted small">Уйдёт в уведомления приложения, а ещё в Telegram и push — у кого они включены. Только гостям, согласившимся на акции и новинки; одному гостю — не больше ${GR.per_week} рассылок в неделю.</p>
+        <textarea class="mini" id="bcT" maxlength="1000" rows="5" placeholder="Например: Новый вкус манго в WeDrink — приходите попробовать!"></textarea>
+        <div id="bcPlan"></div><p id="bcErr" style="color:var(--bad);font-weight:700;margin-top:10px"></p>
+        <button class="btn main" id="bcGo" style="margin-top:12px" onclick="Adm.planGroup('${key}')">Посчитать, кто получит</button>
+        <button class="btn ghost" onclick="Staff.close()">Отмена</button>`);
+    },
+    async planGroup(key) {
+      const text = ($('#bcT').value || '').trim();
+      if (!text) { $('#bcErr').textContent = 'Напишите текст сообщения'; return; }
+      try {
+        const p = await api('/admin/broadcast', { method: 'POST', body: { group: key, text } });
+        $('#bcErr').textContent = '';
+        $('#bcPlan').innerHTML = `<div class="list" style="margin-top:12px">
+          <div class="r"><div class="grow">Получат</div><b>${fmt(p.will_get)} из ${fmt(p.total)}</b></div>
+          <div class="r"><div class="grow">из них в Telegram</div><b>${fmt(p.telegram)}</b></div>
+          <div class="r"><div class="grow">из них push на телефон</div><b>${fmt(p.push)}</b></div>
+          ${p.no_consent ? `<div class="r"><div class="grow">Не согласились на рассылки</div><b>${fmt(p.no_consent)}</b></div>` : ''}
+          ${p.limited ? `<div class="r"><div class="grow">Уже получили ${GR.per_week} рассылки за неделю</div><b>${fmt(p.limited)}</b></div>` : ''}</div>`;
+        const b = $('#bcGo');
+        if (p.will_get) { b.textContent = `Отправить ${fmt(p.will_get)} гостям`; b.onclick = () => Adm.sendGroup(key); }
+        else { b.textContent = 'Некому отправить'; b.disabled = true; }
+        $('#bcT').oninput = () => { b.disabled = false; b.textContent = 'Посчитать, кто получит'; b.onclick = () => Adm.planGroup(key); $('#bcPlan').innerHTML = ''; };
+      } catch (e) { $('#bcErr').textContent = e.message; }
+    },
+    async sendGroup(key) {
+      const b = $('#bcGo'); b.disabled = true;
+      try {
+        const r = await api('/admin/broadcast', { method: 'POST', body: { group: key, text: $('#bcT').value.trim(), send: true } });
+        Staff.close(); toast(`Отправлено: ${fmt(r.will_get)} гостям`); customers().catch(fail);
+      } catch (e) { $('#bcErr').textContent = e.message; b.disabled = false; }
+    },
+    journal() {
+      const j = (GR && GR.journal) || [];
+      modal(`<h3>Журнал рассылок</h3><div class="list" style="margin-top:8px;max-height:60vh;overflow-y:auto">${j.length ? j.map(x => `
+        <div class="r"><div class="grow">${esc(x.text)}<div class="w">${when(x.at)} · ${esc(x.group_title)} · ${esc(x.actor || 'владелец')}</div></div>
+          <div style="text-align:right"><b>${fmt(x.sent)}</b><div class="w">получили</div></div></div>`).join('') : '<div class="empty">Рассылок ещё не было</div>'}</div>`);
+    },
     period(d) { period = d; store.set('club:adminperiod', String(d)); Adm.open('stats'); },
     detail(k) { if (A && DETAILS[k]) modal(DETAILS[k]() + '<button class="btn ghost" style="margin-top:14px" onclick="Staff.close()">Закрыть</button>'); },
     customer: phone => customer(phone).catch(e => toast(e.message)),
