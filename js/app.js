@@ -302,6 +302,7 @@
     reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
     promo: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    menu: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
     share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
     plussq: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>',
     dotsv: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
@@ -462,8 +463,10 @@
       <button class="btn main" style="margin-top:16px" onclick="A.install()">Установить</button>`;
     if (isIOS && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(navigator.userAgent))
       return `<p class="lead">На iPhone значок добавляется только из Safari. Откройте эту страницу в Safari и вернитесь сюда.</p>`;
-    if (isIOS) return how([[ic('share'), 'Нажмите «Поделиться» внизу экрана Safari'],
-      [ic('plussq'), 'Выберите «На экран Домой» — если не видно, пролистайте список вниз'], [ic('check'), 'Нажмите «Добавить» вверху справа']]);
+    // iOS 26: «Поделиться» спрятана в меню ≡ рядом с адресом; на старых iPhone — сразу кнопка внизу экрана
+    if (isIOS) return how([[ic('menu'), 'Нажмите ≡ (три линии) рядом с адресом внизу экрана. На старых iPhone — сразу «Поделиться» (квадрат со стрелкой)'],
+      [ic('share'), 'Выберите «Поделиться», затем «Ещё», если в списке нет нужного пункта'],
+      [ic('plussq'), 'Нажмите «На экран „Домой“», затем «Добавить»']]);
     if (isAndroid) return how([[ic('dotsv'), 'Нажмите ⋮ вверху справа в Chrome'],
       [ic('plussq'), '«Установить приложение» или «Добавить на главный экран»'], [ic('check'), 'Подтвердите — значок появится на экране']]);
     return `<p class="lead">Откройте клуб на телефоне: на iPhone — в Safari, на Android — в Chrome. Там появится подсказка.</p>`;
@@ -1301,7 +1304,7 @@
     },
     install() {
       if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(c => { deferredPrompt = null; if (c.outcome === 'accepted') A.hideInstall(); }); }
-      else toast('Нажмите «Поделиться» → «На экран Домой»');
+      else toast('Safari: ≡ → «Поделиться» → «Ещё» → «На экран „Домой“»');
     },
     hideInstall() { S.installHidden = true; save(); const i = $('#install'); if (i) i.classList.remove('on'); },
     render: () => render(),
@@ -1385,7 +1388,7 @@
     const el = $('#install'); if (!el || standalone || S.installHidden || TG) return;
     const manual = text => { $('#installText').innerHTML = text; $('#installBtn').style.display = 'none'; el.classList.add('on'); };
     if (deferredPrompt) el.classList.add('on');
-    else if (isIOS) manual('<b>Добавьте клуб на экран «Домой»</b>Откройте в Safari, нажмите «Поделиться» (квадрат со стрелкой) → «На экран Домой»');
+    else if (isIOS) manual('<b>Добавьте клуб на экран «Домой»</b>В Safari: ≡ возле адреса → «Поделиться» → «Ещё» → «На экран „Домой“»');
     else if (isAndroid) manual('<b>Добавьте клуб на главный экран</b>В Chrome: ⋮ → «Установить приложение»');
   }
   window.addEventListener('beforeinstallprompt', e => {
