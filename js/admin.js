@@ -52,16 +52,41 @@
   }
 
   // Каждый день — 6 показателей (решение владельца 14.12.2026): месяц с 1-го числа по сегодня
+  const MONTHS_G = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  // '1–15 декабря' (или '28 ноября – 3 декабря'): за какие дни цифры
+  const span = (a, b) => a.slice(5, 7) === b.slice(5, 7) ? `${+a.slice(8)}–${+b.slice(8)} ${MONTHS_G[+a.slice(5, 7) - 1]}` : `${+a.slice(8)} ${MONTHS_G[+a.slice(5, 7) - 1]} – ${+b.slice(8)} ${MONTHS_G[+b.slice(5, 7) - 1]}`;
   const delta = (v, label) => v == null ? '' : `<span style="color:${v >= 0 ? 'var(--ok, #1a8a5a)' : 'var(--bad)'}">${v > 0 ? '+' : ''}${pct(v)}</span> ${label}`;
+  // Выручка точек одной таблицей: этот месяц с 1-го числа и те же дни прошлого месяца (просьба владельца 15.12.2026 — «понятно»)
+  const SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const shortSpan = (a, b) => `${+a.slice(8)}–${+b.slice(8)} ${SHORT[+b.slice(5, 7) - 1]}`;
+  function revenueTable(d) {
+    const pts = d.points;
+    if (pts.every(p => p.revenue == null)) return `<div class="card" style="margin-top:10px"><b>Выручка — все чеки Paloma</b>
+      <p class="muted small" style="margin-top:6px">${d.has_sales ? 'В отчёте Paloma пока нет продаж за этот месяц.' : 'Подключите отчёты Paloma: «Настройки» → «Касса Paloma» → «Подключить заново».'}</p></div>`;
+    const cur = shortSpan(d.from, d.to), prev = shortSpan(...d.compare.prev_month);
+    const num = v => v == null ? '—' : fmt(v) + ' ₸';
+    const diff = v => v == null ? '—' : `<span style="color:${v >= 0 ? 'var(--ok, #1a8a5a)' : 'var(--bad)'}">${v > 0 ? '+' : ''}${pct(v)}</span>`;
+    const td = (v, extra = '') => `<td style="text-align:right;white-space:nowrap;padding:7px 0 7px 8px;${extra}">${v}</td>`;
+    const row = p => `<tr style="border-top:1px solid var(--line)"><td style="padding:7px 0;font-weight:600">${esc(p.title)}</td>
+      ${td(num(p.revenue), 'font-weight:700')}${td(p.prev_ready ? num(p.prev_revenue) : '<span class="muted">загружается</span>')}${td(p.prev_ready ? diff(p.vs_prev_month) : '—')}</tr>`;
+    const all = pts.every(p => p.revenue != null), ready = pts.every(p => p.prev_ready);
+    const tCur = pts.reduce((x, p) => x + (p.revenue || 0), 0), tPrev = pts.reduce((x, p) => x + (p.prev_revenue || 0), 0);
+    const total = all && pts.length > 1 ? `<tr style="border-top:2px solid var(--line)"><td style="padding:7px 0;font-weight:700">Всего</td>
+      ${td(num(tCur), 'font-weight:800')}${td(ready ? num(tPrev) : '…')}${td(ready && tPrev ? diff(Math.round((tCur - tPrev) * 1000 / tPrev) / 10) : '—')}</tr>` : '';
+    return `<div class="card" style="margin-top:10px"><b>Выручка — все чеки Paloma</b>
+      <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px">
+        <tr class="muted small"><td></td>${td(cur)}${td(prev)}${td('Разница')}</tr>
+        ${pts.map(row).join('')}${total}</table>
+      <p class="muted small" style="margin-top:8px">Чеков за ${cur}: ${pts.map(p => `${esc(p.title)} ${p.orders == null ? '—' : fmt(p.orders)}`).join(' · ')}.
+        ${ready ? '' : 'Прошлый месяц ещё загружается из Paloma — сравнение появится в течение часа.'}</p></div>`;
+  }
   function dailyBlock(d) {
     if (!d) return '';
     const big = (label, value, note) => `<div class="card" style="margin-top:10px"><div class="muted small">${label}</div>
       <div style="font-size:22px;font-weight:900;margin-top:4px;letter-spacing:-.5px">${value}</div>${note ? `<div class="muted small" style="margin-top:4px">${note}</div>` : ''}</div>`;
     const pts = d.points;
-    return `<h2 style="margin-top:4px">Каждый день</h2><p class="muted small" style="margin:0 4px">С ${monthDay(d.from)} по ${monthDay(d.to)} — в сравнении с теми же днями прошлого месяца.</p>
-      ${pts.map(p => big(`Выручка ${p.title} · все чеки`, p.revenue == null ? '—' : tg(p.revenue),
-        p.revenue == null ? (d.has_sales ? 'нет продаж в отчёте Paloma за этот месяц' : 'подключите отчёты Paloma: «Настройки» → «Касса Paloma» → «Подключить заново»')
-          : [delta(p.vs_prev_month, 'к прошлому месяцу'), delta(p.vs_last_year, 'к прошлому году'), `${fmt(p.orders)} чеков`].filter(Boolean).join(' · '))).join('')}
+    return `<h2 style="margin-top:4px">Каждый день</h2><p class="muted small" style="margin:0 4px">С 1-го числа по сегодня: ${span(d.from, d.to)}.</p>
+      ${revenueTable(d)}
       ${big('Чеки через клуб', pts.map(p => `${p.title} ${p.club_share == null ? '—' : pct(p.club_share)}`).join(' · '),
         pts.map(p => `${p.title}: ${fmt(p.club_checks)}${p.orders != null ? ' из ' + fmt(p.orders) : ''}`).join(' · ') + ' — кассиры предлагают клуб каждому гостю')}
       ${big('Стоимость клуба', tg(d.cost.redeemed), `оплачено бонусами${d.cost.share != null ? ' · ' + pct(d.cost.share) + ' выручки' : d.cost.share_club != null ? ' · ' + pct(d.cost.share_club) + ' оборота клуба' : ''} · начислено ${fmt(d.cost.issued)} бонусов · выдано подарков ${fmt(d.cost.gifts)} (цены подарков пока нет)`)}
