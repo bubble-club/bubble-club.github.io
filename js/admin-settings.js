@@ -8,8 +8,13 @@
   let S = null, CH = [], PAL = null;           // настройки, челленджи, подключение Paloma
   let STAFF = [];                              // сотрудники с личными логинами
   let SHARE = '';                              // текст сообщения со ссылкой входа сотрудника
-  const newPass = () => { const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
-    return Array.from(rnd, n => abc[n % abc.length]).join(''); };   // пароль без похожих l/1, o/0
+  // Текст «Данные для входа» сотрудника: ссылка (вход сразу), логин, пароль
+  const shareText = u => {
+    if (!u.link_token) return '';
+    const page = new URL(u.role === 'admin' ? 'admin.html' : 'cashier.html', location.href).href;
+    return `Вход в ${u.role === 'admin' ? 'админку' : 'кассу'} Bubble Club — ${u.name}\n\nОткройте ссылку — войдёте сразу:\n${page}#invite=${u.link_token}\n\n`
+      + `Логин: ${u.login}\n` + (u.password ? `Пароль: ${u.password}\n` : '') + `\nСохраните это сообщение и никому не пересылайте.`;
+  };
   let shell = null;
 
   // Автосообщения (app/automsg.py на сервере): когда уходит каждое и какие слова подставляются
@@ -519,35 +524,45 @@
       try { PAL = await api('/admin/paloma/disconnect', { method: 'POST', body: { id, forget: true } }); toast('Убран'); view(); }
       catch (e) { toast(e.message); }
     },
-    // Сотрудник (упрощено 16.12.2026 по просьбе владельца): имя, логин, роль — и всё. Пароль придумывается сам и приходит
-    // в сообщении вместе со ссылкой и логином. В карточке: «Сохранить», «Отправить вход заново», «Удалить».
-    staff(id) {
-      const u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier' };
+    // Сотрудник (решение владельца 16.12.2026): логин и пароль владелец вводит сам, а данные для входа — ссылка, логин,
+    // пароль — всегда видны в карточке, чтобы отправить их снова. Ссылка постоянная, смена пароля кассу не выкидывает.
+    async staff(id) {
+      let u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier', password: '' };
+      if (u.id && u.active && !u.link_token) {          // заведён раньше, ссылки ещё нет — сервер создаст постоянную
+        try { u = await api('/admin/staff/' + id, { method: 'PUT', body: { name: u.name } }); STAFF = await api('/admin/staff'); } catch (e) {}
+      }
+      SHARE = u.id ? shareText(u) : '';
       const sel = `<select class="mini" id="stRole"><option value="cashier"${u.role === 'cashier' ? ' selected' : ''}>Кассир — только касса</option>
         <option value="admin"${u.role === 'admin' ? ' selected' : ''}>Администратор — всё, как владелец</option></select>`;
       modal(`<h3>${u.id ? esc(u.name) : 'Новый сотрудник'}</h3>
-        ${lbl('Имя')}${inp('stName', u.name, 'text', 'maxlength="60" placeholder="например, Айгерим"')}
+        ${lbl('Имя')}${inp('stName', u.name, 'text', 'maxlength="60" placeholder="например, Касса WeDrink"')}
         ${u.id ? `<p class="muted small" style="margin-top:10px">Логин: <b>${esc(u.login)}</b></p>`
           : lbl('Логин — латиницей, без пробелов') + inp('stLogin', '', 'text', 'maxlength="32" autocapitalize="none" placeholder="например, kassa.wedrink"')}
+        ${lbl('Пароль — не меньше 8 символов')}${inp('stPass', u.password || '', 'text', 'maxlength="128" autocomplete="off" autocapitalize="none"')}
         ${lbl('Роль')}${sel}
         ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}
-        ${u.id ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id}, '', true)">Отправить вход заново</button>
-          <p class="muted small" style="margin-top:6px">Новое сообщение: ссылка, логин и новый пароль. Касса, где сотрудник уже вошёл, не выйдет.</p>
-          <button class="btn ghost" style="margin-top:14px;color:var(--bad)" onclick="AdmSet.deleteStaff(${u.id})">Удалить сотрудника</button>` : ''}`);
+        ${SHARE ? `<h4 style="margin-top:22px">Данные для входа</h4>
+          <div class="card" style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px">${esc(SHARE)}</div>
+          <a class="btn wa" style="margin-top:10px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(SHARE)}" target="_blank" rel="noopener">Отправить в WhatsApp</a>
+          <button class="btn ghost" onclick="AdmSet.copyShare()">Скопировать</button>` : ''}
+        ${u.id ? `<button class="btn ghost" style="margin-top:18px;color:var(--bad)" onclick="AdmSet.deleteStaff(${u.id})">Удалить сотрудника</button>` : ''}`);
     },
     async saveStaff(id) {
-      const name = val('stName'), role = $('#stRole').value, login = id ? '' : val('stLogin').toLowerCase();
+      const name = val('stName'), password = val('stPass'), role = $('#stRole').value, login = id ? '' : val('stLogin').toLowerCase();
       try {
         if (!name) throw new Error('Впишите имя');
+        if (!id && !login) throw new Error('Впишите логин');
+        if (password.length < 8) throw new Error('Пароль — не меньше 8 символов');
+        const old = STAFF.find(x => x.id === id);
         if (id) {
-          await api('/admin/staff/' + id, { method: 'PUT', body: { name, role } });
-          STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Сохранено'); return;
+          const body = { name, role };
+          if (!old || password !== (old.password || '')) body.password = password;
+          await api('/admin/staff/' + id, { method: 'PUT', body });
+        } else {
+          id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password } })).id;
         }
-        if (!login) throw new Error('Впишите логин');
-        const password = newPass();
-        id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password } })).id;
-        STAFF = await api('/admin/staff'); Staff.close(); view();
-        await AdmSet.invite(id, password);          // сразу готовое сообщение: ссылка, логин, пароль
+        STAFF = await api('/admin/staff'); view(); toast('Сохранено');
+        await AdmSet.staff(id);                      // снова карточка — уже с данными для входа
       } catch (e) { showErr(e); }
     },
     async deleteStaff(id) {
@@ -555,22 +570,6 @@
       if (!confirm(`Удалить ${u ? u.name : 'сотрудника'}? Он сразу выйдет из кассы, ссылка перестанет работать.`)) return;
       try { await api('/admin/staff/' + id, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Сотрудник удалён'); }
       catch (e) { showErr(e); }
-    },
-    // Сообщение сотруднику: ссылка (вход сразу), логин и пароль. newPassword — сервер придумывает новый пароль
-    async invite(id, password, newPassword) {
-      let r;
-      try { r = await api(`/admin/staff/${id}/invite`, { method: 'POST', body: { new_password: !!newPassword } }); } catch (e) { showErr(e); return; }
-      password = r.password || password;
-      const page = new URL(r.role === 'admin' ? 'admin.html' : 'cashier.html', location.href).href, link = page + '#invite=' + r.token;
-      SHARE = `Вход в ${r.role === 'admin' ? 'админку' : 'кассу'} Bubble Club — ${r.name}\n\n`
-        + `Откройте ссылку — войдёте сразу:\n${link}\n\n`
-        + `Логин: ${r.login}\n` + (password ? `Пароль: ${password}\n` : '')
-        + `\nСохраните это сообщение и никому не пересылайте.`;
-      modal(`<h3>Отправьте сотруднику</h3>
-        <div class="card" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px">${esc(SHARE)}</div>
-        <a class="btn wa" style="margin-top:14px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(SHARE)}" target="_blank" rel="noopener">Отправить в WhatsApp</a>
-        <button class="btn ghost" onclick="AdmSet.copyShare()">Скопировать</button>
-        <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button>`);
     },
     async copyShare() {
       try { await navigator.clipboard.writeText(SHARE); toast('Скопировано — вставьте в сообщение сотруднику'); }
