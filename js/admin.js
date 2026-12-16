@@ -238,6 +238,7 @@
         <div class="grow"><b>Сотрудники в клубе</b><div class="w">${EMP.employees.length ? `${fmt(EMP.employees.length)} в списке · ${fmt(EMP.in_club)} зарегистрированы в клубе` : 'Занесите сотрудников — увидите их покупки и бонусы'}</div></div>
         ${warn ? `<span class="badge new">⚠ ${warn}</span>` : ''}<div class="go">›</div></div></div>`;
   }
+  const pokupok = n => n % 10 === 1 && n % 100 !== 11 ? 'покупка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'покупки' : 'покупок';
   const chel = n => n % 10 === 1 && n % 100 !== 11 ? 'человек' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'человека' : 'человек';
 
   async function customers(q = '') {
@@ -313,7 +314,7 @@
         <div style="display:flex;gap:8px;margin-top:12px"><button class="btn main" onclick="Adm.empBulk()">+ Добавить списком</button><button class="btn ghost" style="margin-top:0" onclick="Adm.empEdit(0)">+ Одного</button></div>
         <div class="list" style="margin-top:12px;max-height:55vh;overflow-y:auto">${EMP.employees.length ? EMP.employees.map(e => `
           <div class="r tappable" onclick="Adm.empEdit(${e.id})"><div class="grow">${esc(e.name)}${e.note ? ` <span class="muted small">· ${esc(e.note)}</span>` : ''}
-            <div class="w">+7 ${e.phone} · ${e.in_club ? `в клубе · ${fmt(e.purchases_30)} покупок за 30 дн. на ${fmt(e.spent_30)} ₸ · кэшбэк ${fmt(e.cashback_30)}` : 'не зарегистрирован в клубе'}</div>
+            <div class="w">+7 ${e.phone} · ${e.in_club ? `в клубе · ${fmt(e.purchases_30)} ${pokupok(e.purchases_30)} за 30 дн. на ${fmt(e.spent_30)} ₸ · кэшбэк ${fmt(e.cashback_30)}` : 'не зарегистрирован в клубе'}</div>
             ${e.flags.map(f => `<div class="w" style="color:var(--bad);font-weight:600">⚠ ${esc(f)}</div>`).join('')}</div>
             ${e.in_club ? `<div style="text-align:right"><b>${fmt(e.balance)}</b><div class="w">бонусов</div></div>` : ''}<div class="go">›</div></div>`).join('')
           : '<div class="empty">Список пуст. Нажмите «Добавить списком» и вставьте имена и телефоны сотрудников.</div>'}</div>`);

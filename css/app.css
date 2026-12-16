@@ -394,6 +394,7 @@ body.cashier { font-size: 17px; }
 .cashier .card { padding: 18px; }
 .cashier .card b { font-size: inherit; }
 .cashier .bonus-note, .cashier .gift-box { font-size: 17px; }
+.cashier #pv { display: block; line-height: 1.5; }   /* «К оплате … Начислится …» — обычный текст, не колонки (цифры разъезжались) */
 /* В кассе в этих плашках только текст: строкой flex разбивал его на узкие столбцы («1 / 300 / ₸») — 16.12.2026 */
 .cashier .gift-box { display: block; line-height: 1.45; }
 .cashier .next b { font-size: 20px; } .cashier .next p { font-size: 17px; }

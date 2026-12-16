@@ -327,6 +327,8 @@
   const unreadMsgs = () => unread('inbox') + unread('chat');
   const newBadge = n => n ? `<span class="badge new">+${n}</span>` : '';
   const fullDate = d => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '';
+  // 1 бонус, 2 бонуса, 5 бонусов (на главной было «232 бонусов»)
+  const bonusov = n => { n = Math.abs(Math.round(n)); return n % 10 === 1 && n % 100 !== 11 ? 'бонус' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'бонуса' : 'бонусов'; };
   const pokupok = n => n % 10 === 1 && n % 100 !== 11 ? 'покупка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'покупки' : 'покупок';
   // «Silver до 05.12.2027 · ещё 3 покупки до продления» (с сервера; у первого уровня срока нет)
   function levelTerm() {
@@ -527,7 +529,7 @@
         <div class="char"><img src="${petSrc(c)}" alt="${esc(c.name)}"></div>
         <div class="lvl">${esc(c.name)} · уровень ${c.n}</div>
         ${LIVE && S.live && S.live.boost ? `<div class="lvl boost">Кэшбэк ${S.live.boost.percent}% до ${isoToLocal(S.live.boost.until).slice(0, 5)}</div>` : ''}
-        <div class="bal ${String(Math.abs(Math.round(S.balance))).length >= 6 ? 'd6' : String(Math.abs(Math.round(S.balance))).length === 5 ? 'd5' : ''}">${fmt(S.balance)} <small>бонусов</small></div>
+        <div class="bal ${String(Math.abs(Math.round(S.balance))).length >= 6 ? 'd6' : String(Math.abs(Math.round(S.balance))).length === 5 ? 'd5' : ''}">${fmt(S.balance)} <small>${bonusov(S.balance)}</small></div>
         <div class="cap">1 бонус = 1 ₸ · бонусами можно оплатить до ${MAX_BONUS}% покупки</div>
         <div class="row">
           <div class="pill"><b>${levelCashback()}%</b><span>бонусами с каждой покупки</span></div>
@@ -537,7 +539,7 @@
         <button class="qrbtn" onclick="A.showQR()">${ic('qr')}Показать QR на кассе</button>
       </div>
       ${welcomeLeft() ? `<div class="card next note-gold" style="margin-top:12px"><div class="chest">${ic('gift')}</div>
-        <div><b>${fmt(welcomeLeft())} бонусов — подарок на первый напиток в DearBox</b><p>Покажите QR на кассе DearBox и оплатите ими до ${MAX_BONUS}% чека.</p></div></div>` : ''}
+        <div><b>${fmt(welcomeLeft())} ${bonusov(welcomeLeft())} — подарок на первый напиток в DearBox</b><p>Покажите QR на кассе DearBox и оплатите ими до ${MAX_BONUS}% чека.</p></div></div>` : ''}
       ${bdayActive() ? `<div class="card next note-gold" style="margin-top:12px"><div class="chest">${ic('cake')}</div>
         <div><b>Подарочный кэшбэк ${BIRTHDAY.cashback}% до ${isoDay(S.live.bdayUntil)}</b><p>В честь дня рождения — на все покупки в WeDrink и DearBox.</p></div></div>` : ''}
 
@@ -869,7 +871,7 @@
       <h3>Уровень ${l.n}</h3><div class="big-e"><img src="${petSrc(l)}" alt=""></div><b style="font-size:20px;font-weight:600">${esc(l.name)}</b>
       <p>Теперь ваш кэшбэк — <b style="color:var(--wd-ink)">${l.cb}%</b></p>
       <div class="gift-box">${!gift ? 'Подарок этого уровня вы уже получали раньше — он в «Моих подарках»'
-        : gift.bonus ? `${ic('gift')}+${fmt(gift.bonus)} бонусов — уже на вашем балансе`
+        : gift.bonus ? `${ic('gift')}+${fmt(gift.bonus)} ${bonusov(gift.bonus)} — уже на вашем балансе`
         : `${ic('gift')}Подарок: ${esc(gift.title)} · ${esc(gift.brand)}`}</div>
       <button class="btn main" style="margin-top:14px" onclick="A.close();A.render()">Забрать</button>`;
   }
@@ -1163,7 +1165,9 @@
         toast(r.marketing ? 'Будем сообщать об акциях и новинках' : 'Рекламные сообщения выключены'); }
       catch (e) { toast(e.message); }
     },
-    deleteAccount() {
+    async deleteAccount() {
+      // свежий баланс: бонусы могли измениться (покупка, возврат), пока приложение было открыто
+      try { await sync(); } catch (e) {}
       modal(`<h3>Удалить аккаунт?</h3>
         <p>Сотрём ваш номер, имя, дату рождения, переписку и избранное. <b>Бонусы (${fmt(Math.max(S.balance, 0))}) и неполученные подарки сгорят.</b> Покупки останутся в учёте кофеен без связи с вами.</p>
         <p>Восстановить аккаунт нельзя. Если зарегистрируетесь снова с этим номером, приветственных бонусов не будет.</p>
