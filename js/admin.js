@@ -221,8 +221,10 @@
     return `<div class="card" style="margin-top:4px"><div style="display:flex;justify-content:space-between;align-items:center">
         <b>Группы гостей</b><button class="link" onclick="Adm.journal()">Журнал рассылок</button></div>
       <div class="list" style="margin-top:6px">${GR.groups.map(g => `<div class="r tappable" onclick="Adm.group('${g.key}')">
-        <div class="grow">${esc(g.title)}<div class="w">${esc(g.hint)}</div></div><b>${fmt(g.count)}</b><div class="go">›</div></div>`).join('')}</div></div>`;
+        <div class="grow">${esc(g.title)}<div class="w">${esc(g.hint)}</div></div><b>${fmt(g.count)}</b><div class="go">›</div></div>`).join('')}</div>
+      ${GR.all ? `<button class="btn main" style="margin-top:10px" onclick="Adm.writeGroup('all')">📣 Написать всем участникам · ${fmt(GR.all.count)}</button>` : ''}</div>`;
   }
+  const groupOf = key => key === 'all' ? GR.all : GR.groups.find(x => x.key === key);
 
   // Сколько людей в клубе и сотрудники заведений в клубе — контроль накруток (17.12.2026; сервер — app/employees.py)
   let EMP = null;
@@ -383,10 +385,13 @@
       } catch (e) { toast(e.message); }
     },
     writeGroup(key) {
-      const g = GR.groups.find(x => x.key === key);
-      modal(`<h3>Сообщение группе «${esc(g.title)}»</h3>
-        <p class="muted small">Уйдёт в уведомления приложения, а ещё в Telegram и push — у кого они включены. Только гостям, согласившимся на акции и новинки; одному гостю — не больше ${GR.per_week} рассылок в неделю.</p>
+      const g = groupOf(key);
+      modal(`<h3>${key === 'all' ? 'Сообщение всем участникам клуба' : `Сообщение группе «${esc(g.title)}»`}</h3>
+        <p class="muted small">Придёт гостю в «Сообщения от клуба» (со значком +1), а ещё в Telegram и push — у кого они включены. Обычная рассылка — только гостям, согласившимся на акции и новинки; одному гостю — не больше ${GR.per_week} рассылок в неделю.</p>
         <textarea class="mini" id="bcT" maxlength="1000" rows="5" placeholder="Например: Новый вкус манго в WeDrink — приходите попробовать!"></textarea>
+        <label class="check-row" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;line-height:1.4">
+          <input type="checkbox" id="bcImp" style="width:20px;height:20px;flex:none;margin-top:1px" onchange="Adm.resetPlan('${key}')">
+          <span><b>Важное сообщение о работе клуба</b> — получат все, даже без согласия на акции, и лимит не тратится. Только для изменения правил, закрытия, сбоев и переноса часов работы. Акции и новинки так отправлять нельзя — это запрещает закон о рекламе.</span></label>
         <div id="bcPlan"></div><p id="bcErr" style="color:var(--bad);font-weight:700;margin-top:10px"></p>
         <button class="btn main" id="bcGo" style="margin-top:12px" onclick="Adm.planGroup('${key}')">Посчитать, кто получит</button>
         <button class="btn ghost" onclick="Staff.close()">Отмена</button>`);
@@ -395,7 +400,7 @@
       const text = ($('#bcT').value || '').trim();
       if (!text) { $('#bcErr').textContent = 'Напишите текст сообщения'; return; }
       try {
-        const p = await api('/admin/broadcast', { method: 'POST', body: { group: key, text } });
+        const p = await api('/admin/broadcast', { method: 'POST', body: { group: key, text, important: $('#bcImp').checked } });
         $('#bcErr').textContent = '';
         $('#bcPlan').innerHTML = `<div class="list" style="margin-top:12px">
           <div class="r"><div class="grow">Получат</div><b>${fmt(p.will_get)} из ${fmt(p.total)}</b></div>
@@ -406,20 +411,26 @@
         const b = $('#bcGo');
         if (p.will_get) { b.textContent = `Отправить ${fmt(p.will_get)} гостям`; b.onclick = () => Adm.sendGroup(key); }
         else { b.textContent = 'Некому отправить'; b.disabled = true; }
-        $('#bcT').oninput = () => { b.disabled = false; b.textContent = 'Посчитать, кто получит'; b.onclick = () => Adm.planGroup(key); $('#bcPlan').innerHTML = ''; };
+        $('#bcT').oninput = () => Adm.resetPlan(key);
       } catch (e) { $('#bcErr').textContent = e.message; }
+    },
+    resetPlan(key) {
+      const b = $('#bcGo'); if (!b) return;
+      b.disabled = false; b.textContent = 'Посчитать, кто получит'; b.onclick = () => Adm.planGroup(key); $('#bcPlan').innerHTML = '';
     },
     async sendGroup(key) {
       const b = $('#bcGo'); b.disabled = true;
       try {
-        const r = await api('/admin/broadcast', { method: 'POST', body: { group: key, text: $('#bcT').value.trim(), send: true } });
+        const imp = $('#bcImp').checked;
+        if (imp && !confirm('Отправить как ВАЖНОЕ сообщение всем, включая тех, кто не согласился на акции? Рекламу так отправлять нельзя.')) { b.disabled = false; return; }
+        const r = await api('/admin/broadcast', { method: 'POST', body: { group: key, text: $('#bcT').value.trim(), send: true, important: imp } });
         Staff.close(); toast(`Отправлено: ${fmt(r.will_get)} гостям`); customers().catch(fail);
       } catch (e) { $('#bcErr').textContent = e.message; b.disabled = false; }
     },
     journal() {
       const j = (GR && GR.journal) || [];
       modal(`<h3>Журнал рассылок</h3><div class="list" style="margin-top:8px;max-height:60vh;overflow-y:auto">${j.length ? j.map(x => `
-        <div class="r"><div class="grow">${esc(x.text)}<div class="w">${when(x.at)} · ${esc(x.group_title)} · ${esc(x.actor || 'владелец')}</div></div>
+        <div class="r"><div class="grow">${x.important ? '<span class="badge new">важное</span> ' : ''}${esc(x.text)}<div class="w">${when(x.at)} · ${esc(x.group_title)} · ${esc(x.actor || 'владелец')}</div></div>
           <div style="text-align:right"><b>${fmt(x.sent)}</b><div class="w">получили</div></div></div>`).join('') : '<div class="empty">Рассылок ещё не было</div>'}</div>`);
     },
     period(d) { period = d; store.set('club:adminperiod', String(d)); Adm.open('stats'); },
