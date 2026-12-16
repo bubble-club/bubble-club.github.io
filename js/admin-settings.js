@@ -7,6 +7,7 @@
   const $$ = s => [...document.querySelectorAll(s)];
   let S = null, CH = [], PAL = null;           // настройки, челленджи, подключение Paloma
   let STAFF = [];                              // сотрудники с личными логинами
+  let SHARE = '';                              // текст сообщения со ссылкой входа сотрудника
   let shell = null;
 
   // Автосообщения (app/automsg.py на сервере): когда уходит каждое и какие слова подставляются
@@ -183,7 +184,8 @@
     settings: '⚙️ Настройки', challenge_create: '🏆 Новый челлендж', challenge_update: '🏆 Изменён челлендж',
     challenge_delete: '🏆 Удалён челлендж', manual_bonus: '✍️ Бонусы вручную', birthday: '🎂 Исправлена дата рождения', paloma_connect: '🔌 Paloma подключена',
     paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан',
-    staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник' };
+    staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник',
+    staff_invite: '🔗 Ссылка входа сотруднику' };
   function logLine(r) {
     const d = r.details || {}, who = r.actor ? esc(r.actor) : r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
     const what = r.action === 'purchase' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸${d.bonus_used ? ' · −' + fmt(d.bonus_used) + ' б.' : ''} · +${fmt(d.cashback)} б.`
@@ -192,6 +194,8 @@
       : r.action === 'paloma_link' ? `чек ${esc(d.number || d.order)}${d.bonus ? ' · −' + fmt(d.bonus) + ' б.' : ''}`
       : r.action === 'manual_bonus' ? `${d.amount > 0 ? '+' : ''}${fmt(d.amount)} · ${esc(d.reason)}`
       : r.action === 'settings' ? esc((d.keys || []).join(', '))
+      : r.action === 'staff_invite' ? esc(d.login)
+      : r.action === 'staff_login' ? (d.how ? 'по ссылке' : '')
       : r.action === 'staff_create' || r.action === 'staff_update' ? esc(d.login) + (d.active === false ? ' · выключен' : d.active ? ' · включён' : '') + (d.password ? ' · новый пароль' : '')
       : esc(d.title || '');
     return `<div class="r"><div class="grow">${ACTIONS[r.action] || esc(r.action)}<div class="w">${Staff.when(r.at)} · ${who}${what ? ' · ' + what : ''}</div></div></div>`;
@@ -527,7 +531,9 @@
         <div style="display:flex;gap:8px">${inp('stPass', '', 'text', 'maxlength="128" autocomplete="new-password"')}<button class="chipbtn" onclick="AdmSet.genPass()">Придумать</button></div>
         ${u.id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="stActive"${u.active ? ' checked' : ''}> Может входить</label>
           <p class="muted small">Выключите, если сотрудник уволился: его входы сразу закроются. Смена роли или пароля тоже закрывает его входы.</p>` : ''}
-        ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}`);
+        ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}
+        ${u.id && u.active ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id})">Отправить ссылку для входа</button>
+          <p class="muted small" style="margin-top:6px">Новый телефон или сотрудник вышел из кассы — отправьте ссылку: он войдёт без пароля, пароль не меняется.</p>` : ''}`);
     },
     genPass() {
       const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
@@ -542,15 +548,40 @@
           if (password) body.password = password;
           await api('/admin/staff/' + id, { method: 'PUT', body });
         } else {
-          await api('/admin/staff', { method: 'POST', body: { login, name, role, password } });
+          id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password } })).id;
         }
         STAFF = await api('/admin/staff'); Staff.close(); view();
-        if (password) modal(`<h3>Передайте сотруднику</h3><p>Логин и пароль для входа на странице ${role === 'admin' ? 'админки' : 'кассы'}.
+        const u = STAFF.find(x => x.id === id);
+        // Новый пароль — сразу готовое сообщение со ссылкой входа, логином и паролем (16.12.2026)
+        if (password && u && u.active) await AdmSet.invite(id, password);
+        else if (password) modal(`<h3>Передайте сотруднику</h3><p>Логин и пароль для входа на странице ${role === 'admin' ? 'админки' : 'кассы'}.
           Пароль больше нигде не показывается.</p>
-          <div class="card" style="margin-top:10px;font-size:18px">Логин: <b>${esc(id ? STAFF.find(x => x.id === id).login : login)}</b><br>Пароль: <b class="code">${esc(password)}</b></div>
+          <div class="card" style="margin-top:10px;font-size:18px">Логин: <b>${esc(u ? u.login : login)}</b><br>Пароль: <b class="code">${esc(password)}</b></div>
           <button class="btn main" style="margin-top:16px" onclick="Staff.close()">Готово</button>`);
         else toast('Сохранено');
       } catch (e) { showErr(e); }
+    },
+    // Одноразовая ссылка входа (24 часа) + логин (+ пароль, если его только что задали) — одним сообщением в WhatsApp
+    // или любое приложение. Ссылка ведёт на кассу (кассир) или админку (администратор); токен после # не попадает на сервер сайта.
+    async invite(id, password) {
+      let r;
+      try { r = await api(`/admin/staff/${id}/invite`, { method: 'POST' }); } catch (e) { showErr(e); return; }
+      const page = new URL(r.role === 'admin' ? 'admin.html' : 'cashier.html', location.href).href, link = page + '#invite=' + r.token;
+      SHARE = `Здравствуйте, ${r.name}! Ваш вход в ${r.role === 'admin' ? 'админку' : 'кассу'} Bubble Club.\n\n`
+        + `1) Откройте ссылку на телефоне, где будете работать, — войдёте сразу, без пароля. Ссылка одноразовая, действует ${r.hours} часа:\n${link}\n\n`
+        + `2) Если ссылка не сработала — откройте ${page}\nЛогин: ${r.login}\n` + (password ? `Пароль: ${password}` : 'Пароль — спросите у администратора');
+      modal(`<h3>Отправьте сотруднику</h3>
+        <p>Ссылка входа для <b>${esc(r.name)}</b> — одноразовая, действует ${r.hours} часа.${password ? ' Пароль больше нигде не показывается.' : ' Прежняя ссылка больше не работает.'}</p>
+        <div class="card" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px">${esc(SHARE)}</div>
+        <a class="btn wa" style="margin-top:14px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(SHARE)}" target="_blank" rel="noopener">Отправить в WhatsApp</a>
+        ${navigator.share ? '<button class="btn ghost" onclick="AdmSet.shareMore()">Отправить в Telegram или другое приложение</button>' : ''}
+        <button class="btn ghost" onclick="AdmSet.copyShare()">Скопировать текст</button>
+        <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button>`);
+    },
+    shareMore() { navigator.share({ text: SHARE }).catch(() => {}); },
+    async copyShare() {
+      try { await navigator.clipboard.writeText(SHARE); toast('Скопировано — вставьте в сообщение сотруднику'); }
+      catch (e) { toast('Не удалось скопировать — выделите текст вручную'); }
     },
     async manual(on) {
       if (!on && !confirm('Выключить ручной ввод покупок? Кассиры смогут проводить покупки только через чек Paloma.')) return;

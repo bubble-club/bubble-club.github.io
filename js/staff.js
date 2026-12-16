@@ -98,6 +98,25 @@
         <button class="btn ghost" style="margin-top:8px" onclick="document.getElementById('app').innerHTML=Staff.loginView('${Staff.esc(title)}','${role}',${!byKey})">${byKey ? 'Войти по логину и паролю' : 'Войти по ключу доступа'}</button>
       </div>`;
     },
+    // Вход по одноразовой ссылке от владельца: …/cashier.html#invite=inv_… (16.12.2026). Токен стоит после #: он не уходит
+    // на GitHub Pages, а превью ссылки в WhatsApp/Telegram его не тратит (код страницы там не выполняется).
+    // Вернёт true, если страница входит по ссылке (дальше она перезагрузится сама).
+    invite(title, role) {
+      const m = /[#&]invite=(inv_[\w-]+)/.exec(location.hash);
+      if (!m) return false;
+      history.replaceState(null, '', location.pathname + location.search);       // ссылка одноразовая — убираем из адреса
+      const app = document.getElementById('app');
+      app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-512.png" alt="Bubble Club"><h1>${title}</h1><p class="lead">Входим по ссылке…</p></div>`;
+      Staff.api('/staff/invite', { method: 'POST', body: { token: m[1] } }).then(r => {
+        store.set('club:staffkey', r.token); store.set('club:staffrole', r.role); store.set('club:staffname', r.name);
+        if (role === 'owner' && r.role !== 'owner') location.replace('cashier.html');   // ссылка кассира открыта в админке
+        else location.reload();
+      }).catch(e => {
+        app.innerHTML = Staff.loginView(title, role);
+        document.getElementById('err').textContent = e.message;
+      });
+      return true;
+    },
     async loginPw(role) {
       const url = document.getElementById('apiUrl').value.trim().replace(/\/$/, ''), err = document.getElementById('err');
       const login = document.getElementById('staffLogin').value.trim(), password = document.getElementById('staffPass').value;

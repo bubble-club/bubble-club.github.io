@@ -373,3 +373,38 @@ textarea.mini { resize: vertical; }
 .how .n { flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
 .how .i { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--gold-soft); display: grid; place-items: center; }
 .how .i .ico { width: 22px; height: 22px; }
+
+/* Касса — всё крупно: кассир смотрит на экран на расстоянии и нажимает на ходу (16.12.2026). На body class="cashier" */
+body.cashier { font-size: 17px; }
+.cashier .bar h1 { font-size: 22px; font-weight: 700; }
+.cashier .bar h1 .small { font-size: 16px; }
+.cashier .icon-btn { width: 52px; height: 52px; }
+.cashier .icon-btn .ico { width: 24px; height: 24px; }
+.cashier .tabs { padding: 5px; }
+.cashier .tabs button { height: 56px; font-size: 19px; font-weight: 600; }
+.cashier .btn { min-height: 62px; font-size: 19px; }
+.cashier .btn .ico { width: 26px; height: 26px; }
+.cashier .btn.huge { min-height: 84px; font-size: 22px; margin-top: 16px; }
+.cashier .btn.huge .ico { width: 30px; height: 30px; }
+.cashier .input { height: 64px; font-size: 22px; }
+.cashier .field label { font-size: 17px; margin-bottom: 10px; }
+.cashier .small { font-size: 16px; }
+.cashier .error { font-size: 18px; font-weight: 600; }
+.cashier h2 { font-size: 21px; }
+.cashier .card { padding: 18px; }
+.cashier .card b { font-size: inherit; }
+.cashier .bonus-note, .cashier .gift-box { font-size: 17px; }
+.cashier .next b { font-size: 20px; } .cashier .next p { font-size: 17px; }
+.cashier .chest { width: 64px; height: 64px; }
+.cashier .list .r { font-size: 18px; min-height: 68px; }
+.cashier .list .r .w { font-size: 15px; }
+.cashier .link { font-size: 18px; padding: 14px 10px; font-weight: 600; }
+.cashier .empty { font-size: 18px; }
+.cashier .sheet h3 { font-size: 24px; }
+.cashier .sheet p { font-size: 17px; }
+.cashier .auth h1 { font-size: 34px; }
+.cashier .auth p.lead { font-size: 18px; }
+.cashier .app.with-nav { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+.cashier nav.tabbar { padding-top: 10px; }
+.cashier nav.tabbar button { font-size: 15px; font-weight: 600; gap: 6px; }
+.cashier nav.tabbar .i { width: 34px; height: 34px; }

@@ -6,6 +6,7 @@
   const app = $('#app');
   let tab = store.get('club:admintab') || 'stats';
 
+  if (Staff.invite('Админка клуба', 'owner')) return;          // одноразовая ссылка входа от владельца
   if (!Staff.key() || store.get('club:staffrole') !== 'owner') { app.innerHTML = Staff.loginView('Админка клуба', 'owner'); return; }
 
   const TABS = [['stats', 'chart', 'Сводка'], ['customers', 'profile.png', 'Клиенты'], ['chats', 'chat', 'Сообщения'], ['purchases', 'history.png', 'Покупки'], ['settings', 'settings', 'Настройки']];

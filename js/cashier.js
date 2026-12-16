@@ -14,8 +14,11 @@
   const bn = b => (BR[b] && BR[b].name) || (b === 'wd' ? 'WeDrink' : 'DearBox');
   const brandsOn = () => ['wd', 'db'].filter(b => BR[b].on !== false);
 
+  if (Staff.invite('Касса клуба', 'cashier')) return;          // одноразовая ссылка входа от владельца
   if (!Staff.key()) { app.innerHTML = Staff.loginView('Касса клуба', 'cashier'); return; }
+  let CFG = {};               // /config: имя бота и приветственные бонусы — для QR «Вступить в клуб»
   api('/config').then(c => {
+    CFG = c;
     if (c.brands && c.brands.wd) BR = c.brands;
     if (!brandsOn().includes(brand)) { brand = brandsOn()[0]; store.set('club:brand', brand); }
     if (client) showClient(); else if (view === 'home') home();
@@ -46,12 +49,16 @@
   function home() {
     client = null; view = 'home';
     shell(`
-      <button class="btn brand" style="margin-top:16px;min-height:64px;font-size:18px" onclick="K.scan()">${Staff.ic('camera')}Сканировать QR клиента</button>
+      <button class="btn brand huge" onclick="K.scan()">${Staff.ic('camera')}Сканировать QR клиента</button>
       <div class="field"><label>или код клиента / номер телефона</label>
-        <div style="display:flex;gap:8px"><input class="input" id="who" placeholder="C12345678 или 701 234 56 78" onkeydown="if(event.key==='Enter')K.find()">
-        <button class="btn main" style="width:auto;padding:0 18px" onclick="K.find()">Найти</button></div></div>
-      <p class="muted small" style="margin:8px 4px 0">Сканер QR: просто поднесите его к телефону клиента — нажимать на поле не нужно.</p>
-      <div class="error" id="err"></div>`);
+        <div style="display:flex;gap:8px"><input class="input" id="who" placeholder="Код или телефон" inputmode="text" autocomplete="off" onkeydown="if(event.key==='Enter')K.find()">
+        <button class="btn main" style="width:auto;padding:0 22px" onclick="K.find()">Найти</button></div></div>
+      <div class="error" id="err"></div>
+      <p class="muted small" style="margin:4px 4px 0">Сканер QR: просто поднесите его к телефону клиента — нажимать на поле не нужно.</p>
+      <div class="card" style="margin-top:20px;background:var(--gold-soft);border-color:transparent">
+        <b>Гость не в клубе?</b>
+        <p style="margin-top:6px">Скажите: «У нас есть клуб лояльности Bubble Club — бонусы с каждой покупки в WeDrink и DearBox. Присоединяйтесь, это бесплатно и за минуту — наведите камеру!»</p>
+        <button class="btn main" style="margin-top:12px" onclick="K.join()">Показать QR для вступления</button></div>`);
   }
 
   function gifts() {
@@ -60,7 +67,7 @@
       <div class="card" style="margin-top:16px">
         <b>Подарок клиента</b><p class="muted small" style="margin-top:4px">Клиент открывает «Мои подарки» и показывает QR подарка.</p>
         <button class="btn brand" style="margin-top:12px" onclick="K.scan()">${Staff.ic('camera')}Сканировать QR подарка</button>
-        <div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="giftCode" placeholder="GF123456" style="font-size:16px" onkeydown="if(event.key==='Enter')K.gift(this.value)">
+        <div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="giftCode" placeholder="GF123456" onkeydown="if(event.key==='Enter')K.gift(this.value)">
         <button class="btn ghost" style="width:auto;padding:0 16px" onclick="K.gift($('#giftCode').value)">Выдать</button></div>
       </div>`, 'Подарки');
   }
@@ -97,12 +104,12 @@
         <div class="grow"><b>${esc(c.name || 'Клиент клуба')}</b><p>${esc(c.phone)} · уровень ${c.level.n} · кэшбэк <b style="color:var(--wd)">${c.cashback}%</b></p></div>
       </div>
       <div class="card" style="margin-top:10px;text-align:center"><div class="muted small">Бонусы на балансе</div>
-        <div style="font-size:36px;font-weight:900;margin-top:4px">${fmt(c.balance)}</div>
+        <div style="font-size:44px;font-weight:900;margin-top:4px">${fmt(c.balance)}</div>
         ${c.welcome_left ? `<div class="muted small" style="margin-top:4px">из них ${fmt(c.welcome_left)} приветственных — только в DearBox${brand === 'db' ? '' : ` · здесь можно потратить ${fmt(spend())}`}</div>` : ''}</div>
       ${c.gifts && c.gifts.length ? `<div class="card" style="margin-top:10px"><b>🎁 Активные подарки</b>${c.gifts.map(g => `
         <div class="r" style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="font-size:26px">${esc(g.emoji)}</span>
           <div class="grow">${esc(g.title)}<div class="muted small">${esc(g.brand)} · до ${g.valid_until.split('-').reverse().join('.')}</div></div>
-          ${g.code ? `<button class="btn ghost" style="width:auto;padding:8px 12px;font-size:14px" onclick="K.gift('${Staff.arg(g.code)}')">Выдать</button>` : ''}</div>`).join('')}
+          ${g.code ? `<button class="btn ghost" style="width:auto;padding:0 16px" onclick="K.gift('${Staff.arg(g.code)}')">Выдать</button>` : ''}</div>`).join('')}
         ${c.by_qr ? '' : '<p class="muted small" style="margin-top:8px">Выдать подарок — по QR подарка из приложения клиента.</p>'}</div>` : ''}
 
       ${palOn() ? `<h2>Чек в Paloma</h2>
@@ -117,7 +124,7 @@
         <div class="field"><label>Сумма чека, ₸</label><input class="input" id="total" inputmode="numeric" placeholder="0" oninput="K.preview()"></div>
         ${c.by_qr ? `<div class="field"><label>Списать бонусами</label>
           <div style="display:flex;gap:8px"><input class="input" id="bonus" inputmode="numeric" value="0" oninput="K.preview()">
-          <button class="btn ghost" style="width:auto;padding:0 14px;font-size:14px" onclick="K.maxBonus()">Максимум</button></div></div>`
+          <button class="btn ghost" style="width:auto;padding:0 14px" onclick="K.maxBonus()">Максимум</button></div></div>`
         : `<div class="bonus-note" style="background:#FFF6DA;margin-top:14px">Клиент найден по номеру: бонусы можно только начислить.
           Чтобы оплатить бонусами, отсканируйте QR из приложения клиента.</div>`}
         <div class="bonus-note" id="pv" style="background:#E3F5F2">Введите сумму чека</div>
@@ -141,6 +148,18 @@
     tab(t) { Staff.close(); if (t === 'recent') K.recent(); else if (t === 'gifts') gifts(); else home(); },
     brand(b) { brand = b; store.set('club:brand', b); client ? showClient() : view === 'gifts' ? gifts() : view === 'recent' ? K.recent() : home(); },
     scan() { Staff.scan(text => find(text)); },
+    // QR вступления в клуб прямо на экране кассы: гость наводит камеру. Метка kassa_wd / kassa_db — видно в «Сводка» → «Источники»
+    join() {
+      const tag = 'kassa_' + brand, bot = CFG.bot_username;
+      const url = bot ? `https://t.me/${bot}?start=src_${tag}` : `${new URL('./', location.href).href}?src=${tag}`;
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      modal(`<div style="text-align:center"><h3>Вступить в Bubble Club</h3>
+        <p>Поверните экран к гостю — пусть наведёт камеру телефона.</p>
+        <div style="background:#fff;padding:12px;margin:14px auto 0;max-width:320px">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
+        ${CFG.welcome_bonus ? `<p>После вступления гостю — <b>${fmt(CFG.welcome_bonus)} приветственных бонусов</b>${CFG.welcome_mode === 'register' ? ' (тратятся в DearBox)' : ''}.</p>` : ''}
+        <p class="muted small">Когда гость вступит — отсканируйте QR из его приложения, и бонусы начислятся уже за эту покупку.</p>
+        <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button></div>`);
+    },
     preview() {
       const total = num('#total'), bonus = num('#bonus'), pv = $('#pv');
       if (!total) { pv.textContent = 'Введите сумму чека'; return; }
@@ -194,11 +213,11 @@
         ${palChecks.length ? `<p class="muted small" style="margin-top:4px">Найдите чек этого клиента — сверьте номер, сумму и напитки — и нажмите «Выбрать этот чек».</p>` : ''}
         <div style="margin-top:10px">${palChecks.length ? palChecks.map((c, i) => `
         <div class="card" style="margin-bottom:10px;padding:14px">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:17px">Чек ${esc(c.number || c.id)}${c.table ? ' · стол ' + esc(c.table) : ''}</b>
-            <b style="font-size:18px;white-space:nowrap">${fmt(c.due)} ₸</b></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:20px">Чек ${esc(c.number || c.id)}${c.table ? ' · стол ' + esc(c.table) : ''}</b>
+            <b style="font-size:21px;white-space:nowrap">${fmt(c.due)} ₸</b></div>
           <div class="muted small" style="margin-top:4px">${when(c.opened)} · ${esc(c.lines.join(', ')) || 'без позиций'}</div>
           ${c.linked ? `<div class="bonus-note" style="background:#FFF6DA;margin-top:10px"><span>Уже привязан: <b>${esc(c.linked.name)}</b> ${esc(c.linked.phone)}${c.linked.bonus ? ` · оплачено бонусами ${fmt(c.linked.bonus)}` : ''}</span></div>` : ''}
-          <button class="btn main" style="margin-top:10px;min-height:46px" onclick="K.palPick(${i})">Выбрать этот чек</button>
+          <button class="btn main" style="margin-top:10px" onclick="K.palPick(${i})">Выбрать этот чек</button>
           ${c.linked && !c.linked.bonus ? `<button class="btn ghost" style="margin-top:8px" onclick="K.palUnlink(${i})">Отвязать — привязали не того гостя</button>` : ''}</div>`).join('')
         : '<div class="empty">Открытых чеков нет. Пробейте заказ в Paloma и нажмите «Обновить».</div>'}</div>
         <button class="btn ghost" style="margin-top:12px" onclick="K.palList()">Обновить</button>`);
@@ -218,7 +237,7 @@
         <p>Клиент: <b>${esc(client.name || 'Клиент клуба')}</b> · кэшбэк ${client.cashback}%</p>
         ${canBonus && max > 0 ? `<div class="field"><label>Оплатить бонусами (на балансе ${fmt(client.balance)}, к оплате ${fmt(c.due)} ₸, не больше ${pct()}% чека)</label>
           <div style="display:flex;gap:8px"><input class="input" id="palB" inputmode="numeric" value="0">
-          <button class="btn ghost" style="width:auto;padding:0 14px;font-size:14px" onclick="$('#palB').value=${max}">Максимум</button></div>
+          <button class="btn ghost" style="width:auto;padding:0 14px" onclick="$('#palB').value=${max}">Максимум</button></div>
           ${asDiscount ? '<p class="muted small" style="margin-top:6px">После привязки сделайте в Paloma скидку на эту сумму — клуб подскажет.</p>' : ''}</div>`
         : (client.by_qr ? '' : '<div class="bonus-note" style="background:#FFF6DA">Клиент найден по номеру: бонусы можно только начислить.</div>')}
         <div class="error" id="palErr"></div>
