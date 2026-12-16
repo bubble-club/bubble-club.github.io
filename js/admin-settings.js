@@ -186,7 +186,7 @@
     challenge_delete: '🏆 Удалён челлендж', manual_bonus: '✍️ Бонусы вручную', birthday: '🎂 Исправлена дата рождения', paloma_connect: '🔌 Paloma подключена',
     paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан',
     staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник',
-    staff_invite: '🔗 Ссылка входа сотруднику', staff_invite_revoke: '🔗 Ссылка входа отменена' };
+    staff_invite: '🔗 Ссылка входа сотруднику', staff_invite_revoke: '🔗 Ссылка входа отменена', staff_delete: '🗑 Сотрудник удалён' };
   function logLine(r) {
     const d = r.details || {}, who = r.actor ? esc(r.actor) : r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
     const what = r.action === 'purchase' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸${d.bonus_used ? ' · −' + fmt(d.bonus_used) + ' б.' : ''} · +${fmt(d.cashback)} б.`
@@ -195,7 +195,7 @@
       : r.action === 'paloma_link' ? `чек ${esc(d.number || d.order)}${d.bonus ? ' · −' + fmt(d.bonus) + ' б.' : ''}`
       : r.action === 'manual_bonus' ? `${d.amount > 0 ? '+' : ''}${fmt(d.amount)} · ${esc(d.reason)}`
       : r.action === 'settings' ? esc((d.keys || []).join(', '))
-      : r.action === 'staff_invite' || r.action === 'staff_invite_revoke' ? esc(d.login)
+      : r.action === 'staff_invite' || r.action === 'staff_invite_revoke' || r.action === 'staff_delete' ? esc(d.login) + (d.password ? ' · новый пароль' : '')
       : r.action === 'staff_login' ? (d.how ? 'по ссылке' : '')
       : r.action === 'staff_create' || r.action === 'staff_update' ? esc(d.login) + (d.active === false ? ' · выключен' : d.active ? ' · включён' : '') + (d.password ? ' · новый пароль' : '')
       : esc(d.title || '');
@@ -533,10 +533,11 @@
         ${u.id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="stActive"${u.active ? ' checked' : ''}> Может входить</label>
           <p class="muted small">Выключите, если сотрудник уволился: его входы сразу закроются. Смена роли или пароля тоже закрывает его входы.</p>` : ''}
         ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}
-        ${u.id && u.active ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id})">${u.invite_until ? 'Новая ссылка для входа' : 'Отправить ссылку для входа'}</button>
+        ${u.id && u.active ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id}, '', true)">Отправить ссылку и пароль</button>
           ${u.invite_until ? `<button class="btn ghost" style="color:var(--bad)" onclick="AdmSet.revokeInvite(${u.id})">Отменить ссылку (действует до ${untilDay(u.invite_until)})</button>` : ''}
-          <p class="muted small" style="margin-top:6px">По ссылке сотрудник входит без пароля — сколько угодно раз, 90 дней. Пароль не меняется.
-            Новая ссылка отменяет прежнюю. Переслали не тому — «Отменить ссылку».</p>` : ''}`);
+          <p class="muted small" style="margin-top:6px">Готовое сообщение: ссылка (вход без пароля, 90 дней, сколько угодно раз), логин и новый пароль.
+            Телефоны, где сотрудник уже вошёл, не выйдут. Новая ссылка отменяет прежнюю.</p>` : ''}
+        ${u.id ? `<button class="btn ghost" style="margin-top:14px;color:var(--bad)" onclick="AdmSet.deleteStaff(${u.id})">Удалить сотрудника</button>` : ''}`);
     },
     genPass() {
       const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
@@ -566,14 +567,17 @@
     },
     // Одноразовая ссылка входа (24 часа) + логин (+ пароль, если его только что задали) — одним сообщением в WhatsApp
     // или любое приложение. Ссылка ведёт на кассу (кассир) или админку (администратор); токен после # не попадает на сервер сайта.
-    async invite(id, password) {
+    // newPassword — сервер придумывает новый пароль для сообщения (из карточки сотрудника пароля мы не знаем)
+    async invite(id, password, newPassword) {
       let r;
-      try { r = await api(`/admin/staff/${id}/invite`, { method: 'POST' }); } catch (e) { showErr(e); return; }
+      try { r = await api(`/admin/staff/${id}/invite`, { method: 'POST', body: { new_password: !!newPassword } }); } catch (e) { showErr(e); return; }
+      password = r.password || password;
       const page = new URL(r.role === 'admin' ? 'admin.html' : 'cashier.html', location.href).href, link = page + '#invite=' + r.token;
       SHARE = `Здравствуйте, ${r.name}! Ваш вход в ${r.role === 'admin' ? 'админку' : 'кассу'} Bubble Club.\n\n`
         + `1) Откройте ссылку на телефоне или компьютере, где будете работать, — войдёте сразу, без пароля. `
         + `Сохраните это сообщение: ссылка работает ${r.days} дней, по ней можно входить снова. Никому её не пересылайте:\n${link}\n\n`
-        + `2) Если ссылка не сработала — откройте ${page}\nЛогин: ${r.login}\n` + (password ? `Пароль: ${password}` : 'Пароль — спросите у администратора');
+        + `2) Значок кассы на экране «Домой» просит войти? Скопируйте ссылку выше (нажмите и держите → «Скопировать») и нажмите там «Вставить».\n\n`
+        + `3) Или войдите логином и паролем на ${page}\nЛогин: ${r.login}\n` + (password ? `Пароль: ${password}` : 'Пароль — спросите у администратора');
       modal(`<h3>Отправьте сотруднику</h3>
         <p>Ссылка входа для <b>${esc(r.name)}</b> — многоразовая, действует до ${untilDay(r.until)}.${password ? ' Пароль больше нигде не показывается.' : ' Прежняя ссылка больше не работает.'}</p>
         <div class="card" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px">${esc(SHARE)}</div>
@@ -583,6 +587,12 @@
         <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button>`);
     },
     shareMore() { navigator.share({ text: SHARE }).catch(() => {}); },
+    async deleteStaff(id) {
+      const u = STAFF.find(x => x.id === id);
+      if (!confirm(`Удалить сотрудника ${u ? u.name + ' (' + u.login + ')' : ''} совсем? Он сразу выйдет на всех телефонах, ссылка перестанет работать, из списка он пропадёт. В журнале его действия останутся.`)) return;
+      try { await api('/admin/staff/' + id, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Сотрудник удалён'); }
+      catch (e) { showErr(e); }
+    },
     async revokeInvite(id) {
       if (!confirm('Отменить ссылку входа? По ней больше нельзя будет войти. Телефоны, где сотрудник уже вошёл, продолжат работать.')) return;
       try { await api(`/admin/staff/${id}/invite`, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Ссылка отменена'); }
