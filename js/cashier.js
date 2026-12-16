@@ -12,7 +12,8 @@
   // Названия брендов и выключенный бренд — из настроек владельца (/config)
   let BR = { wd: { name: 'WeDrink', on: true }, db: { name: 'DearBox', on: true } };
   const bn = b => (BR[b] && BR[b].name) || (b === 'wd' ? 'WeDrink' : 'DearBox');
-  const brandsOn = () => ['wd', 'db'].filter(b => BR[b].on !== false);
+  // Кассир привязан к своему заведению (16.12.2026) — только оно, без вкладок; владелец и администраторы — оба
+  const brandsOn = () => ME.brand ? [ME.brand] : ['wd', 'db'].filter(b => BR[b].on !== false);
 
   if (Staff.invite('Касса клуба', 'cashier')) return;          // ссылка входа от владельца (#invite=…)
   if (!Staff.key()) { app.innerHTML = Staff.loginView('Касса клуба', 'cashier'); return; }
@@ -25,8 +26,13 @@
   }).catch(() => {});
   api('/admin/paloma').then(r => { PAL = r; if (client) showClient(); }).catch(() => {});
   // Кто вошёл и можно ли вводить покупку вручную (владелец выключает, когда чеки идут из Paloma)
-  let ME = { role: Staff.role() || 'cashier', name: Staff.name(), manual_purchases: true };
-  api('/admin/whoami').then(r => { ME = r; if (client) showClient(); else if (view === 'home') home(); }).catch(() => {});
+  let ME = { role: Staff.role() || 'cashier', name: Staff.name(), manual_purchases: true, brand: store.get('club:brandlock') };
+  if (ME.brand) brand = ME.brand;
+  api('/admin/whoami').then(r => {
+    ME = r; store.set('club:brandlock', r.brand || '');
+    if (r.brand) { brand = r.brand; store.set('club:brand', brand); }
+    if (client) showClient(); else if (view === 'home') home(); else if (view === 'gifts') gifts(); else K.recent();
+  }).catch(() => {});
   const manualOk = () => ME.manual_purchases || ME.role === 'owner';
   const palOn = () => PAL && PAL.connected && PAL.open_checks;
 
@@ -36,7 +42,7 @@
   function shell(body, title) {
     app.className = 'app with-nav';
     app.innerHTML = `
-      <div class="bar"><h1 style="padding-left:8px">${title || 'Касса клуба'}${ME.name ? `<span class="muted small" style="display:block;font-weight:500">${esc(ME.name)}</span>` : ''}</h1>
+      <div class="bar"><h1 style="padding-left:8px">${title || (ME.brand ? 'Касса ' + esc(bn(ME.brand)) : 'Касса клуба')}${ME.name ? `<span class="muted small" style="display:block;font-weight:500">${esc(ME.name)}</span>` : ''}</h1>
         <button class="icon-btn" onclick="Staff.logout()" title="Выйти" aria-label="Выйти">${Staff.ic('logout')}</button></div>
       <div class="pad">
         ${brandsOn().length > 1 ? `<div class="tabs">${brandsOn().map(b => `<button class="${b} ${brand === b ? 'on' : ''}" onclick="K.brand('${b}')">${esc(bn(b))}</button>`).join('')}</div>` : ''}

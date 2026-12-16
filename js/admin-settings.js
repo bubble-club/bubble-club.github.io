@@ -177,7 +177,7 @@
       ${card('Сотрудники', `<p class="muted small" style="margin-top:8px">У каждого свой логин и пароль: в журнале видно, кто что сделал.
           Кассир — только касса. Администратор — всё, как владелец.</p>
           <div class="list">${STAFF.length ? STAFF.map(u => `<div class="r tappable" onclick="AdmSet.staff(${u.id})"><div class="grow">${esc(u.name)} <span class="muted small">· ${esc(u.login)}</span>
-            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир'}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}</div></div><div class="go">›</div></div>`).join('')
+            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир' + (u.brand === 'wd' ? ' WeDrink' : u.brand === 'db' ? ' DearBox' : '')}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}</div></div><div class="go">›</div></div>`).join('')
             : '<p class="muted small">Пока никого: кассиры входят общим ключом кассы.</p>'}</div>`, `<button class="chipbtn" onclick="AdmSet.staff(0)">+ Добавить</button>`)}
       ${card('Ручной ввод покупок', `<p class="muted small" style="margin-top:8px">${S.manual_purchases === false
           ? 'Выключен: кассиры проводят покупки только через чек Paloma. Администраторы и владелец могут вводить вручную.'
@@ -527,7 +527,7 @@
     // Сотрудник (решение владельца 16.12.2026): логин и пароль владелец вводит сам, а данные для входа — ссылка, логин,
     // пароль — всегда видны в карточке, чтобы отправить их снова. Ссылка постоянная, смена пароля кассу не выкидывает.
     async staff(id) {
-      let u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier', password: '' };
+      let u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier', password: '', brand: '' };
       if (u.id && u.active && !u.link_token) {          // заведён раньше, ссылки ещё нет — сервер создаст постоянную
         try { u = await api('/admin/staff/' + id, { method: 'PUT', body: { name: u.name } }); STAFF = await api('/admin/staff'); } catch (e) {}
       }
@@ -540,6 +540,8 @@
           : lbl('Логин — латиницей, без пробелов') + inp('stLogin', '', 'text', 'maxlength="32" autocapitalize="none" placeholder="например, kassa.wedrink"')}
         ${lbl('Пароль — не меньше 8 символов')}${inp('stPass', u.password || '', 'text', 'maxlength="128" autocomplete="off" autocapitalize="none"')}
         ${lbl('Роль')}${sel}
+        ${lbl('Заведение кассира — касса покажет только его')}<select class="mini" id="stBrand">
+          ${[['wd', 'WeDrink'], ['db', 'DearBox'], ['', 'Оба заведения']].map(([v, t]) => `<option value="${v}"${(u.brand || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
         ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}
         ${SHARE ? `<h4 style="margin-top:22px">Данные для входа</h4>
           <div class="card" style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px">${esc(SHARE)}</div>
@@ -549,17 +551,18 @@
     },
     async saveStaff(id) {
       const name = val('stName'), password = val('stPass'), role = $('#stRole').value, login = id ? '' : val('stLogin').toLowerCase();
+      const brand = $('#stBrand').value;
       try {
         if (!name) throw new Error('Впишите имя');
         if (!id && !login) throw new Error('Впишите логин');
         if (password.length < 8) throw new Error('Пароль — не меньше 8 символов');
         const old = STAFF.find(x => x.id === id);
         if (id) {
-          const body = { name, role };
+          const body = { name, role, brand };
           if (!old || password !== (old.password || '')) body.password = password;
           await api('/admin/staff/' + id, { method: 'PUT', body });
         } else {
-          id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password } })).id;
+          id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password, brand } })).id;
         }
         STAFF = await api('/admin/staff'); view(); toast('Сохранено');
         await AdmSet.staff(id);                      // снова карточка — уже с данными для входа
