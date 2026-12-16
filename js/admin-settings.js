@@ -8,7 +8,8 @@
   let S = null, CH = [], PAL = null;           // настройки, челленджи, подключение Paloma
   let STAFF = [];                              // сотрудники с личными логинами
   let SHARE = '';                              // текст сообщения со ссылкой входа сотрудника
-  const untilDay = iso => iso ? new Date(iso).toLocaleDateString('ru-RU') : '';   // срок ссылки входа (ISO с временем)
+  const newPass = () => { const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
+    return Array.from(rnd, n => abc[n % abc.length]).join(''); };   // пароль без похожих l/1, o/0
   let shell = null;
 
   // Автосообщения (app/automsg.py на сервере): когда уходит каждое и какие слова подставляются
@@ -171,7 +172,7 @@
       ${card('Сотрудники', `<p class="muted small" style="margin-top:8px">У каждого свой логин и пароль: в журнале видно, кто что сделал.
           Кассир — только касса. Администратор — всё, как владелец.</p>
           <div class="list">${STAFF.length ? STAFF.map(u => `<div class="r tappable" onclick="AdmSet.staff(${u.id})"><div class="grow">${esc(u.name)} <span class="muted small">· ${esc(u.login)}</span>
-            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир'}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}${u.invite_until && u.active ? ' · ссылка до ' + untilDay(u.invite_until) : ''}</div></div><div class="go">›</div></div>`).join('')
+            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир'}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}</div></div><div class="go">›</div></div>`).join('')
             : '<p class="muted small">Пока никого: кассиры входят общим ключом кассы.</p>'}</div>`, `<button class="chipbtn" onclick="AdmSet.staff(0)">+ Добавить</button>`)}
       ${card('Ручной ввод покупок', `<p class="muted small" style="margin-top:8px">${S.manual_purchases === false
           ? 'Выключен: кассиры проводят покупки только через чек Paloma. Администраторы и владелец могут вводить вручную.'
@@ -518,85 +519,58 @@
       try { PAL = await api('/admin/paloma/disconnect', { method: 'POST', body: { id, forget: true } }); toast('Убран'); view(); }
       catch (e) { toast(e.message); }
     },
-    // Сотрудник: id 0 — новый. Пароль показываем владельцу один раз при сохранении — дальше его знает только сотрудник
+    // Сотрудник (упрощено 16.12.2026 по просьбе владельца): имя, логин, роль — и всё. Пароль придумывается сам и приходит
+    // в сообщении вместе со ссылкой и логином. В карточке: «Сохранить», «Отправить вход заново», «Удалить».
     staff(id) {
-      const u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier', active: true };
+      const u = STAFF.find(x => x.id === id) || { id: 0, login: '', name: '', role: 'cashier' };
       const sel = `<select class="mini" id="stRole"><option value="cashier"${u.role === 'cashier' ? ' selected' : ''}>Кассир — только касса</option>
         <option value="admin"${u.role === 'admin' ? ' selected' : ''}>Администратор — всё, как владелец</option></select>`;
-      modal(`<h3>${u.id ? 'Сотрудник' : 'Новый сотрудник'}</h3>
-        ${lbl('Имя — его видно в журнале и на кассе')}${inp('stName', u.name, 'text', 'maxlength="60" placeholder="например, Айгерим"')}
+      modal(`<h3>${u.id ? esc(u.name) : 'Новый сотрудник'}</h3>
+        ${lbl('Имя')}${inp('stName', u.name, 'text', 'maxlength="60" placeholder="например, Айгерим"')}
         ${u.id ? `<p class="muted small" style="margin-top:10px">Логин: <b>${esc(u.login)}</b></p>`
-          : lbl('Логин — латиницей, без пробелов') + inp('stLogin', '', 'text', 'maxlength="32" autocapitalize="none" placeholder="например, aigerim"')}
+          : lbl('Логин — латиницей, без пробелов') + inp('stLogin', '', 'text', 'maxlength="32" autocapitalize="none" placeholder="например, kassa.wedrink"')}
         ${lbl('Роль')}${sel}
-        ${lbl(u.id ? 'Новый пароль — оставьте пустым, чтобы не менять' : 'Пароль — не меньше 8 символов')}
-        <div style="display:flex;gap:8px">${inp('stPass', '', 'text', 'maxlength="128" autocomplete="new-password"')}<button class="chipbtn" onclick="AdmSet.genPass()">Придумать</button></div>
-        ${u.id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="stActive"${u.active ? ' checked' : ''}> Может входить</label>
-          <p class="muted small">Выключите, если сотрудник уволился: его входы сразу закроются. Смена роли или пароля тоже закрывает его входы.</p>` : ''}
         ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}
-        ${u.id && u.active ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id}, '', true)">Отправить ссылку и пароль</button>
-          ${u.invite_until ? `<button class="btn ghost" style="color:var(--bad)" onclick="AdmSet.revokeInvite(${u.id})">Отменить ссылку (действует до ${untilDay(u.invite_until)})</button>` : ''}
-          <p class="muted small" style="margin-top:6px">Готовое сообщение: ссылка (вход без пароля, 90 дней, сколько угодно раз), логин и новый пароль.
-            Телефоны, где сотрудник уже вошёл, не выйдут. Новая ссылка отменяет прежнюю.</p>` : ''}
-        ${u.id ? `<button class="btn ghost" style="margin-top:14px;color:var(--bad)" onclick="AdmSet.deleteStaff(${u.id})">Удалить сотрудника</button>` : ''}`);
-    },
-    genPass() {
-      const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
-      $('#stPass').value = Array.from(rnd, n => abc[n % abc.length]).join('');
+        ${u.id ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id}, '', true)">Отправить вход заново</button>
+          <p class="muted small" style="margin-top:6px">Новое сообщение: ссылка, логин и новый пароль. Касса, где сотрудник уже вошёл, не выйдет.</p>
+          <button class="btn ghost" style="margin-top:14px;color:var(--bad)" onclick="AdmSet.deleteStaff(${u.id})">Удалить сотрудника</button>` : ''}`);
     },
     async saveStaff(id) {
-      const name = val('stName'), password = ($('#stPass') || {}).value || '', role = $('#stRole').value, login = id ? '' : val('stLogin').toLowerCase();
+      const name = val('stName'), role = $('#stRole').value, login = id ? '' : val('stLogin').toLowerCase();
       try {
         if (!name) throw new Error('Впишите имя');
         if (id) {
-          const body = { name, role, active: $('#stActive').checked };
-          if (password) body.password = password;
-          await api('/admin/staff/' + id, { method: 'PUT', body });
-        } else {
-          id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password } })).id;
+          await api('/admin/staff/' + id, { method: 'PUT', body: { name, role } });
+          STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Сохранено'); return;
         }
+        if (!login) throw new Error('Впишите логин');
+        const password = newPass();
+        id = (await api('/admin/staff', { method: 'POST', body: { login, name, role, password } })).id;
         STAFF = await api('/admin/staff'); Staff.close(); view();
-        const u = STAFF.find(x => x.id === id);
-        // Новый пароль — сразу готовое сообщение со ссылкой входа, логином и паролем (16.12.2026)
-        if (password && u && u.active) await AdmSet.invite(id, password);
-        else if (password) modal(`<h3>Передайте сотруднику</h3><p>Логин и пароль для входа на странице ${role === 'admin' ? 'админки' : 'кассы'}.
-          Пароль больше нигде не показывается.</p>
-          <div class="card" style="margin-top:10px;font-size:18px">Логин: <b>${esc(u ? u.login : login)}</b><br>Пароль: <b class="code">${esc(password)}</b></div>
-          <button class="btn main" style="margin-top:16px" onclick="Staff.close()">Готово</button>`);
-        else toast('Сохранено');
+        await AdmSet.invite(id, password);          // сразу готовое сообщение: ссылка, логин, пароль
       } catch (e) { showErr(e); }
     },
-    // Одноразовая ссылка входа (24 часа) + логин (+ пароль, если его только что задали) — одним сообщением в WhatsApp
-    // или любое приложение. Ссылка ведёт на кассу (кассир) или админку (администратор); токен после # не попадает на сервер сайта.
-    // newPassword — сервер придумывает новый пароль для сообщения (из карточки сотрудника пароля мы не знаем)
+    async deleteStaff(id) {
+      const u = STAFF.find(x => x.id === id);
+      if (!confirm(`Удалить ${u ? u.name : 'сотрудника'}? Он сразу выйдет из кассы, ссылка перестанет работать.`)) return;
+      try { await api('/admin/staff/' + id, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Сотрудник удалён'); }
+      catch (e) { showErr(e); }
+    },
+    // Сообщение сотруднику: ссылка (вход сразу), логин и пароль. newPassword — сервер придумывает новый пароль
     async invite(id, password, newPassword) {
       let r;
       try { r = await api(`/admin/staff/${id}/invite`, { method: 'POST', body: { new_password: !!newPassword } }); } catch (e) { showErr(e); return; }
       password = r.password || password;
       const page = new URL(r.role === 'admin' ? 'admin.html' : 'cashier.html', location.href).href, link = page + '#invite=' + r.token;
-      SHARE = `Здравствуйте, ${r.name}! Ваш вход в ${r.role === 'admin' ? 'админку' : 'кассу'} Bubble Club.\n\n`
-        + `1) Откройте ссылку на телефоне или компьютере, где будете работать, — войдёте сразу, без пароля. `
-        + `Сохраните это сообщение: ссылка работает ${r.days} дней, по ней можно входить снова. Никому её не пересылайте:\n${link}\n\n`
-        + `2) Значок кассы на экране «Домой» просит войти? Скопируйте ссылку выше (нажмите и держите → «Скопировать») и нажмите там «Вставить».\n\n`
-        + `3) Или войдите логином и паролем на ${page}\nЛогин: ${r.login}\n` + (password ? `Пароль: ${password}` : 'Пароль — спросите у администратора');
+      SHARE = `Вход в ${r.role === 'admin' ? 'админку' : 'кассу'} Bubble Club — ${r.name}\n\n`
+        + `Откройте ссылку — войдёте сразу:\n${link}\n\n`
+        + `Логин: ${r.login}\n` + (password ? `Пароль: ${password}\n` : '')
+        + `\nСохраните это сообщение и никому не пересылайте.`;
       modal(`<h3>Отправьте сотруднику</h3>
-        <p>Ссылка входа для <b>${esc(r.name)}</b> — многоразовая, действует до ${untilDay(r.until)}.${password ? ' Пароль больше нигде не показывается.' : ' Прежняя ссылка больше не работает.'}</p>
-        <div class="card" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px">${esc(SHARE)}</div>
+        <div class="card" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px">${esc(SHARE)}</div>
         <a class="btn wa" style="margin-top:14px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(SHARE)}" target="_blank" rel="noopener">Отправить в WhatsApp</a>
-        ${navigator.share ? '<button class="btn ghost" onclick="AdmSet.shareMore()">Отправить в Telegram или другое приложение</button>' : ''}
-        <button class="btn ghost" onclick="AdmSet.copyShare()">Скопировать текст</button>
+        <button class="btn ghost" onclick="AdmSet.copyShare()">Скопировать</button>
         <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button>`);
-    },
-    shareMore() { navigator.share({ text: SHARE }).catch(() => {}); },
-    async deleteStaff(id) {
-      const u = STAFF.find(x => x.id === id);
-      if (!confirm(`Удалить сотрудника ${u ? u.name + ' (' + u.login + ')' : ''} совсем? Он сразу выйдет на всех телефонах, ссылка перестанет работать, из списка он пропадёт. В журнале его действия останутся.`)) return;
-      try { await api('/admin/staff/' + id, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Сотрудник удалён'); }
-      catch (e) { showErr(e); }
-    },
-    async revokeInvite(id) {
-      if (!confirm('Отменить ссылку входа? По ней больше нельзя будет войти. Телефоны, где сотрудник уже вошёл, продолжат работать.')) return;
-      try { await api(`/admin/staff/${id}/invite`, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Ссылка отменена'); }
-      catch (e) { showErr(e); }
     },
     async copyShare() {
       try { await navigator.clipboard.writeText(SHARE); toast('Скопировано — вставьте в сообщение сотруднику'); }

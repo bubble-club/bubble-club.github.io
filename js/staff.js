@@ -106,19 +106,14 @@
         <h1>${title}</h1>
         ${byKey ? `<p class="lead">Запасной вход по ключу доступа из настроек сервера.</p>${url}
         <div class="field"><label>Ключ доступа</label><input class="input" id="staffKey" type="password" autocomplete="off" placeholder="••••••••" onkeydown="if(event.key==='Enter')Staff.login('${role}')"></div>`
-        : `<p class="lead">Войдите один раз — дальше касса помнит вас на этом устройстве, пока вы ей пользуетесь.</p>
-        <div class="field"><label>Ссылка для входа из сообщения администратора</label>
-          <div style="display:flex;gap:8px"><input class="input" id="staffLink" placeholder="Вставьте ссылку" autocomplete="off" autocapitalize="none" spellcheck="false"
-            onpaste="setTimeout(()=>{if(Staff.linkToken(this.value))Staff.linkLogin('${role}','${Staff.esc(title)}')},0)" onkeydown="if(event.key==='Enter')Staff.linkLogin('${role}','${Staff.esc(title)}')">
-          <button class="btn main" style="width:auto;padding:0 16px" onclick="Staff.pasteLink('${role}','${Staff.esc(title)}')">Вставить</button></div>
-          <p class="muted small" style="margin:8px 4px 0">В WhatsApp нажмите на ссылку и держите → «Скопировать», затем здесь «Вставить». Логин и пароль не нужны.</p></div>
-        <p class="muted small" style="text-align:center;margin-top:18px">или логин и пароль</p>${url}
+        : `<p class="lead">Откройте ссылку из сообщения администратора — или войдите логином и паролем. Дальше касса помнит вас сама.</p>${url}
         <div class="field"><label>Логин</label><input class="input" id="staffLogin" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
         <div class="field"><label>Пароль</label><input class="input" id="staffPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')Staff.loginPw('${role}')"></div>`}
         <div class="error" id="err"></div>
         <div class="spacer"></div>
         <button class="btn main" onclick="Staff.${byKey ? 'login' : 'loginPw'}('${role}')">Войти</button>
-        <button class="btn ghost" style="margin-top:8px" onclick="document.getElementById('app').innerHTML=Staff.loginView('${Staff.esc(title)}','${role}',${!byKey})">${byKey ? 'Войти по логину и паролю' : 'Войти по ключу доступа'}</button>
+        ${byKey ? '' : `<button class="btn ghost" style="margin-top:8px" onclick="Staff.pasteLink('${role}','${Staff.esc(title)}')">Вставить ссылку из сообщения</button>`}
+        <button class="link" style="display:block;margin:10px auto 0;font-size:14px;color:var(--muted)" onclick="document.getElementById('app').innerHTML=Staff.loginView('${Staff.esc(title)}','${role}',${!byKey})">${byKey ? 'Войти по логину и паролю' : 'Вход по ключу доступа'}</button>
       </div>`;
     },
     // Вход по ссылке от владельца (многоразовая, 90 дней): …/cashier.html#invite=inv_… (16.12.2026). Токен стоит после #: он не уходит
@@ -143,17 +138,13 @@
     // Вход ссылкой, вставленной в поле (16.12.2026). Значок кассы на экране «Домой» iPhone — отдельное приложение со своей
     // памятью: вход из Safari туда не переходит, а токен из адреса мы убираем. Вставили ссылку из сообщения — вошли.
     linkToken: s => { const m = /inv_[\w-]{10,}/.exec(s || ''); return m ? m[0] : ''; },
+    // «Вставить ссылку из сообщения»: ссылку берём из буфера обмена, а нет доступа к нему — просим вставить в окошко
     async pasteLink(role, title) {
-      try { document.getElementById('staffLink').value = await navigator.clipboard.readText(); } catch (e) { /* нет доступа к буферу — вставят сами */ }
-      if (!Staff.linkToken(document.getElementById('staffLink').value)) {
-        document.getElementById('err').textContent = 'Скопируйте ссылку из сообщения администратора и вставьте её в поле (нажмите и держите → «Вставить»)';
-        document.getElementById('staffLink').focus(); return;
-      }
-      Staff.linkLogin(role, title);
-    },
-    linkLogin(role, title) {
-      const tok = Staff.linkToken(document.getElementById('staffLink').value);
-      if (!tok) { document.getElementById('err').textContent = 'Это не ссылка для входа — скопируйте её из сообщения администратора'; return; }
+      let text = '';
+      try { text = await navigator.clipboard.readText(); } catch (e) { /* нет доступа к буферу */ }
+      if (!Staff.linkToken(text)) text = prompt('Вставьте ссылку из сообщения администратора (нажмите и держите → «Вставить»)') || '';
+      const tok = Staff.linkToken(text);
+      if (!tok) { if (text) document.getElementById('err').textContent = 'Это не ссылка для входа — скопируйте её из сообщения администратора'; return; }
       history.replaceState(null, '', location.pathname + location.search + '#invite=' + tok);
       Staff.invite(title, role);
     },
