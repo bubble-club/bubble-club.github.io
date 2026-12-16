@@ -57,7 +57,7 @@
       <p class="muted small" style="margin:4px 4px 0">Сканер QR: просто поднесите его к телефону клиента — нажимать на поле не нужно.</p>
       <div class="card" style="margin-top:20px;background:var(--gold-soft);border-color:transparent">
         <b>Гость не в клубе?</b>
-        <p style="margin-top:6px">Скажите: «У нас есть клуб лояльности Bubble Club — бонусы с каждой покупки в WeDrink и DearBox. Присоединяйтесь, это бесплатно и за минуту — наведите камеру!»</p>
+        <p style="margin-top:6px">Скажите: «Присоединяйтесь к нашему клубу Bubble Club и получайте ${fmt(CFG.welcome_bonus || 200)} ₸, которые сразу можете потратить${brand === 'db' ? ' — прямо на этот заказ' : ' в DearBox рядом'}! Это бесплатно и за минуту — наведите камеру»</p>
         <button class="btn main" style="margin-top:12px" onclick="K.join()">Показать QR для вступления</button></div>`);
   }
 
