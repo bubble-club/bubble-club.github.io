@@ -118,7 +118,7 @@
     shell(`
       <div class="card next" style="margin-top:16px">
         <div class="chest pet-box"><img src="${esc(Staff.pet(c.level))}" alt=""></div>
-        <div class="grow"><b>${esc(c.name || 'Клиент клуба')}</b><p>${esc(c.phone)} · уровень ${c.level.n} · кэшбэк <b style="color:var(--wd)">${c.cashback}%</b></p></div>
+        <div class="grow"><b>${esc(c.name || 'Клиент клуба')}</b>${c.employee ? ' <span class="badge new">Сотрудник клуба</span>' : ''}<p>${esc(c.phone)} · уровень ${c.level.n} · кэшбэк <b style="color:var(--wd)">${c.cashback}%</b></p></div>
       </div>
       <div class="card" style="margin-top:10px;text-align:center"><div class="muted small">Бонусы на балансе</div>
         <div style="font-size:44px;font-weight:900;margin-top:4px">${fmt(c.balance)}</div>

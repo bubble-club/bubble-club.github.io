@@ -410,3 +410,12 @@ body.cashier { font-size: 17px; }
 .cashier nav.tabbar { padding-top: 10px; }
 .cashier nav.tabbar button { font-size: 15px; font-weight: 600; gap: 6px; }
 .cashier nav.tabbar .i { width: 34px; height: 34px; }
+
+/* Сообщения от клуба (17.12.2026): «+N» в профиле, точка на вкладке «Профиль», новые сообщения подсвечены */
+.badge.new { background: var(--bad); color: #fff; font-weight: 600; }
+nav.tabbar button { position: relative; }
+nav.tabbar .navdot { position: absolute; top: 2px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: var(--bad); border: 2px solid #fff; }
+.inbox-msg { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.inbox-msg .ic { font-size: 22px; line-height: 1.2; flex: none; }
+.inbox-msg .inbox-text { white-space: pre-line; line-height: 1.45; margin-bottom: 6px; }
+.inbox-msg.is-new { box-shadow: inset 3px 0 0 var(--bad); }

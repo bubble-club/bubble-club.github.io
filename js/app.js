@@ -82,6 +82,7 @@
     const [me, hist, events, gifts, chat, favs] = await Promise.all([
       api('/me'), api('/me/history'), api('/me/events'), api('/me/gifts'), api('/me/chat'), api('/me/favorites')]);
     const challengesLive = await api('/me/challenges').catch(() => []);
+    const inbox = await api('/me/inbox').catch(() => null);
     const notify = await api('/me/notify').catch(() => null);
     const sub = await pushSubscription().catch(() => null);
     S.user = { phone: me.phone, name: me.name, birthday: me.birthday, gender: me.gender, telegram: me.telegram };
@@ -105,6 +106,8 @@
       desc: g.description || '', image: g.image || '',
       until: isoDay(g.valid_until), code: g.code, used: g.used }));
     S.chat = chat.map(m => ({ from: m.author === 'client' ? 'me' : 'them', text: m.text, at: isoToLocal(m.at) }));
+    if (inbox) S.inbox = inbox.map(m => ({ e: m.emoji, text: m.text, at: isoToLocal(m.at), isNew: !!m.new }));
+    S.unread = { inbox: me.unread_inbox || 0, chat: me.unread_chat || 0 };
     S.favs = favs;
     if (notify) { S.notif.tg = notify.telegram_linked && notify.telegram; S.notif.tgLinked = notify.telegram_linked; }
     S.notif.push = !!sub && Notification.permission === 'granted';
@@ -200,7 +203,7 @@
   let S = load();
   function fresh() {
     return { user: null, profileDone: false, onboarded: false, spent: 0, balance: 0, opened: 1,
-      events: [], hist: [], favs: [], gifts: [], chat: [], ch: { visits3: 0, both: 0, super: 0 },
+      events: [], hist: [], favs: [], gifts: [], chat: [], inbox: [], unread: { inbox: 0, chat: 0 }, ch: { visits3: 0, both: 0, super: 0 },
       notif: { push: false, tg: false }, installHidden: false };
   }
   function load() {
@@ -227,7 +230,9 @@
     S.gifts = [{ id: 'g1', e: '🍦', title: 'Мороженое в рожке', brand: 'WeDrink', until: '31.12', code: 'GF-2210', used: false }];
     S.ch = { visits3: 2, both: 1, super: 0 };
     S.favs = ['Суперфруктовый чай', 'Тайский Попкорн'];
-    S.chat = [{ from: 'them', text: 'Добро пожаловать в клуб! Здесь можно написать нам отзыв, жалобу или идею — отвечает владелец.', at: '02.09' }];
+    S.chat = [{ from: 'them', text: 'Добро пожаловать в клуб! Здесь можно написать нам отзыв, предложение или вопрос — отвечает администрация клуба.', at: '02.09' }];
+    S.inbox = [{ e: '🎁', text: 'Ваши 200 бонусов ждут вас в DearBox! Загляните на первый напиток.', at: '03.09', isNew: true }];
+    S.unread = { inbox: 1, chat: 0 };
   }
 
   // ---------- Помощники ----------
@@ -269,7 +274,7 @@
     return `<div class="field"><label>День рождения (необязательно)</label>
       <div style="display:flex;gap:8px"><select class="input" id="bdD" style="flex:1" ${locked ? 'disabled' : ''}>${opts(31, d, 'День')}</select>
       <select class="input" id="bdM" style="flex:2" ${locked ? 'disabled' : ''}>${opts(12, m, 'Месяц')}</select></div>
-      <p class="muted small" style="margin:6px 2px 0">${locked ? 'Дата указывается один раз. Ошиблись — напишите в «Книгу жалоб и предложений», владелец исправит.'
+      <p class="muted small" style="margin:6px 2px 0">${locked ? 'Дата указывается один раз. Ошиблись — напишите в «Написать клубу», администрация исправит.'
           : BIRTHDAY.enabled && !noHint ? `Укажите дату рождения и получите ${BIRTHDAY.cashback}% бонусами в неделю дня рождения.` : ''}</p></div>`;
   }
   // '2000-ММ-ДД', '' (не указан) или null (выбрали только день или только месяц, либо 31 апреля)
@@ -281,6 +286,7 @@
   }
   // Иконки интерфейса — контуры lucide (lucide.dev, ISC), встроены, чтобы не тянуть библиотеку
   const ICONS = {
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
@@ -316,6 +322,10 @@
   // Фирменная точка: бирюзовая — WeDrink, синяя — DearBox, золотая — сам клуб
   const dot = b => `<span class="brand-dot ${b === 'wd' ? 'wd' : b === 'db' ? 'db' : 'club'}"></span>`;
   const unreadGifts = () => S.gifts.filter(g => !g.used).length;
+  // Непрочитанные сообщения от клуба и ответы в «Написать клубу» — значок «+N» в профиле и точка на вкладке
+  const unread = k => (S.unread && S.unread[k]) || 0;
+  const unreadMsgs = () => unread('inbox') + unread('chat');
+  const newBadge = n => n ? `<span class="badge new">+${n}</span>` : '';
   const fullDate = d => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '';
   const pokupok = n => n % 10 === 1 && n % 100 !== 11 ? 'покупка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'покупки' : 'покупок';
   // «Silver до 05.12.2027 · ещё 3 покупки до продления» (с сервера; у первого уровня срока нет)
@@ -690,7 +700,8 @@
         ${row(ic('gift'), 'Мои подарки', "A.go('gifts')", unreadGifts() ? `<span class="badge">${unreadGifts()}</span>` : '')}
         ${row(ic('heart'), 'Избранные напитки', 'A.openFavs()', `<span class="muted small num">${S.favs.length}</span>`)}
         ${row(ic('users'), 'Пригласить друга', "A.go('invite')")}
-        ${row(ic('chat'), 'Книга жалоб и предложений', "A.go('feedback')")}
+        ${row(ic('mail'), 'Сообщения от клуба', "A.go('inbox')", newBadge(unread('inbox')))}
+        ${row(ic('chat'), 'Написать клубу', "A.go('feedback')", newBadge(unread('chat')))}
       </div>
       <div class="card list" style="margin-top:12px">
         ${standalone ? '' : row(ic('mobile'), 'Установить на телефон', "A.go('install')")}
@@ -745,9 +756,17 @@
       <div class="card list" style="margin-top:14px"><div class="r"><div class="grow">Приглашено друзей</div><b id="invN">${(S.invite && S.invite.invited) || 0}</b></div><div class="r"><div class="grow">Получено бонусов</div><b id="invE">${(S.invite && S.invite.earned) || 0}</b></div></div>
     </div>`;
 
-  V.feedback = () => `${bar('Книга жалоб и предложений', 'profile')}
+  V.inbox = () => `${bar('Сообщения от клуба', 'profile')}
+    <div class="pad">${(S.inbox || []).length ? (S.inbox || []).map(m => `
+      <div class="card inbox-msg${m.isNew ? ' is-new' : ''}"><div class="ic">${esc(m.e)}</div>
+        <div class="grow"><div class="inbox-text">${esc(m.text)}</div><div class="muted small">Администрация Bubble Club · ${m.at}</div></div></div>`).join('')
+      : `<div class="empty">${ic('mail', 'big')}Сообщений пока нет.<br>Здесь будут поздравления, подарки и новости клуба лично для вас.</div>`}
+      <button class="btn ghost" style="margin-top:6px" onclick="A.go('feedback')">Написать клубу</button></div>`;
+
+  V.feedback = () => `${bar('Написать клубу', 'profile')}
     <div class="pad">
-      <div class="chat" id="chat">${S.chat.map(m => `<div class="msg ${m.from}">${esc(m.text)}<div class="t">${m.from === 'them' ? 'Владелец · ' : ''}${m.at}</div></div>`).join('')}</div>
+      <p class="muted small" style="margin:0 2px 12px">Предложения, отзывы и вопросы — читает и отвечает администрация клуба.</p>
+      <div class="chat" id="chat">${S.chat.map(m => `<div class="msg ${m.from}">${esc(m.text)}<div class="t">${m.from === 'them' ? 'Клуб · ' : ''}${m.at}</div></div>`).join('')}</div>
       <div class="composer"><textarea id="fb" placeholder="Напишите сообщение"></textarea><button onclick="A.sendFb()" aria-label="Отправить">${ic('send')}</button></div>
     </div>`;
 
@@ -799,8 +818,18 @@
     return out.join('');
   }
   const docBack = () => S.user ? (LIVE && S.live && S.live.consentRequired ? 'consent' : 'profile') : 'welcome';
-  V.terms = () => `${bar('Пользовательское соглашение', docBack())}<div class="pad doc"><div class="card">${md((window.LEGAL || {}).terms)}</div></div>`;
-  V.privacy = () => `${bar('Политика конфиденциальности', docBack())}<div class="pad doc"><div class="card">${md((window.LEGAL || {}).privacy)}</div></div>`;
+  // Цифры в документах — из настроек клуба (/config): соглашение всегда совпадает с тем, что выставлено в админке
+  function legalFill(text) {
+    const gift = l => !l.gift || !l.gift.title ? '—' : l.gift.surprise ? 'Подарок-сюрприз' : String(l.gift.title).replace(/\|/g, '/');
+    const vals = {
+      levels: LEVELS.map(l => `| ${String(l.name).replace(/\|/g, '/')} | от ${fmt(l.from)} | ${l.cb}% | ${gift(l)} |`).join('\n'),
+      max_bonus: MAX_BONUS, welcome: fmt(WELCOME_BONUS), referral: fmt(REFERRAL_BONUS), renew: LEVEL_TERM.renew_visits, nth: HUNDREDTH.every,
+      birthday: BIRTHDAY.enabled ? `повышенный кэшбэк ${BIRTHDAY.cashback}% ${bdayPeriod()}` : 'отдельного подарка сейчас нет; если он появится, условия будут в Приложении',
+    };
+    return String(text || '').replace(/\{(\w+)\}/g, (m, k) => k in vals ? vals[k] : m);
+  }
+  V.terms = () => `${bar('Пользовательское соглашение', docBack())}<div class="pad doc"><div class="card">${md(legalFill((window.LEGAL || {}).terms))}</div></div>`;
+  V.privacy = () => `${bar('Политика конфиденциальности', docBack())}<div class="pad doc"><div class="card">${md(legalFill((window.LEGAL || {}).privacy))}</div></div>`;
   V.consent = () => `
     <div class="top"><h1 class="ptitle">Перед началом</h1></div>
     <div class="pad">
@@ -1339,7 +1368,13 @@
     const app = $('#app');
     app.className = 'app' + (isTab ? ' with-nav' : '');
     app.innerHTML = `<div id="view">${view}</div>` + (isTab ? `<nav class="tabbar">${TABS.map(([k, i, t]) =>
-      `<button class="${k === route ? 'on' : ''}" onclick="A.go('${k}')"><img class="i" src="img/nav/${i}.png" alt="">${t}</button>`).join('')}</nav>` : '');
+      `<button class="${k === route ? 'on' : ''}" onclick="A.go('${k}')"><img class="i" src="img/nav/${i}.png" alt="">${k === 'profile' && unreadMsgs() ? '<i class="navdot"></i>' : ''}${t}</button>`).join('')}</nav>` : '');
+    // открыл «Сообщения от клуба» или «Написать клубу» — прочитано (подсветка новых остаётся до следующего входа)
+    const seenKey = { inbox: 'inbox', feedback: 'chat' }[route];
+    if (seenKey && unread(seenKey)) {
+      S.unread = Object.assign({}, S.unread, { [seenKey]: 0 }); save();
+      if (LIVE) api('/me/seen', { method: 'POST', body: { what: seenKey } }).catch(() => {});
+    }
     if (route === 'invite') {
       drawQR($('#refqr'), inviteLink());
       if (LIVE) api('/me/invite').then(r => {
@@ -1365,7 +1400,7 @@
   let lastRoute = '';
   window.addEventListener('hashchange', () => {
     closeModal(); render(); const r = location.hash; if (r !== lastRoute) window.scrollTo(0, 0); lastRoute = r;
-    if (/^#\/(home|history|gifts|events|feedback)$/.test(r)) refresh();   // свежие данные с сервера
+    if (/^#\/(home|history|gifts|events|feedback|inbox|profile)$/.test(r)) refresh();   // свежие данные с сервера
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
 

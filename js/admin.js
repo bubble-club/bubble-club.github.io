@@ -1,4 +1,4 @@
-/* Админка владельца: сводка, клиенты, «Книга жалоб и предложений», покупки и возвраты. */
+/* Админка владельца: сводка, клиенты, «Написать клубу», покупки и возвраты. */
 (function () {
   'use strict';
   const { api, fmt, esc, when, toast, modal, store } = Staff;
@@ -224,12 +224,28 @@
         <div class="grow">${esc(g.title)}<div class="w">${esc(g.hint)}</div></div><b>${fmt(g.count)}</b><div class="go">›</div></div>`).join('')}</div></div>`;
   }
 
+  // Сколько людей в клубе и сотрудники заведений в клубе — контроль накруток (17.12.2026; сервер — app/employees.py)
+  let EMP = null;
+  function membersCard() {
+    if (!EMP) return '';
+    const m = EMP.members, warn = EMP.employees.filter(e => e.flags.length).length;
+    return `<div class="card" style="margin-top:4px"><div class="muted small">Всего в Bubble Club</div>
+        <div style="font-size:34px;font-weight:700;line-height:1.15;margin-top:2px">${fmt(m.total)} <span class="muted" style="font-size:16px;font-weight:500">${chel(m.total)}</span></div>
+        <div class="muted small" style="margin-top:4px">сегодня +${fmt(m.today)} · за 7 дней +${fmt(m.week)} · за 30 дней +${fmt(m.month)} · покупали ${fmt(m.buyers)}</div></div>
+      <div class="card list" style="margin-top:12px"><div class="r tappable" onclick="Adm.employees()">
+        <div class="grow"><b>Сотрудники в клубе</b><div class="w">${EMP.employees.length ? `${fmt(EMP.employees.length)} в списке · ${fmt(EMP.in_club)} зарегистрированы в клубе` : 'Занесите сотрудников — увидите их покупки и бонусы'}</div></div>
+        ${warn ? `<span class="badge new">⚠ ${warn}</span>` : ''}<div class="go">›</div></div></div>`;
+  }
+  const chel = n => n % 10 === 1 && n % 100 !== 11 ? 'человек' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'человека' : 'человек';
+
   async function customers(q = '') {
-    const [rows, gr] = await Promise.all([api('/admin/customers?q=' + encodeURIComponent(q)), q ? null : api('/admin/groups').catch(() => null)]);
+    const [rows, gr, emp] = await Promise.all([api('/admin/customers?q=' + encodeURIComponent(q)), q ? null : api('/admin/groups').catch(() => null),
+      q ? null : api('/admin/employees').catch(() => null)]);
     if (gr) GR = gr;
-    shell(`${q ? '' : groupsCard()}<div class="search" style="margin-top:12px">${Staff.ic('search')}<input id="q" placeholder="Имя или телефон" value="${esc(q)}" onkeydown="if(event.key==='Enter')Adm.search()"></div>
+    if (emp) EMP = emp;
+    shell(`${q ? '' : membersCard() + groupsCard()}<div class="search" style="margin-top:12px">${Staff.ic('search')}<input id="q" placeholder="Имя или телефон" value="${esc(q)}" onkeydown="if(event.key==='Enter')Adm.search()"></div>
       <div class="card list" style="margin-top:12px">${rows.length ? rows.map(c => `
-        <div class="r tappable" onclick="Adm.customer('${Staff.arg(c.phone)}')"><div class="grow">${esc(c.name || 'Без имени')} ${c.telegram ? '✈️' : ''}
+        <div class="r tappable" onclick="Adm.customer('${Staff.arg(c.phone)}')"><div class="grow">${esc(c.name || 'Без имени')} ${c.telegram ? '✈️' : ''}${c.employee ? ' <span class="badge gray">сотрудник</span>' : ''}
           <div class="w">+7 ${c.phone} · уровень ${c.level} · покупок на ${fmt(c.spent)} ₸</div></div>
           <div style="text-align:right"><b>${fmt(c.balance)}</b><div class="w">бонусов</div></div></div>`).join('')
         : '<div class="empty">Клиентов не найдено</div>'}</div>`);
@@ -238,7 +254,7 @@
   async function customer(phone) {
     const [c, buys] = await Promise.all([api('/admin/customers/' + phone), api('/admin/purchases?limit=50&client=' + phone)]);
     modal(`<div class="next"><div class="chest pet-box"><img src="${esc(Staff.pet(c.level))}" alt=""></div>
-        <div><b style="font-size:18px">${esc(c.name || 'Без имени')}</b><p>+7 ${c.phone}${c.telegram ? ' · Telegram ✓' : ''}</p></div></div>
+        <div><b style="font-size:18px">${esc(c.name || 'Без имени')}</b><p>+7 ${c.phone}${c.telegram ? ' · Telegram ✓' : ''}</p>${c.employee ? `<span class="badge new">Сотрудник: ${esc(c.employee)}</span>` : ''}</div></div>
       <div class="card list" style="margin-top:12px">
         <div class="r"><div class="grow">Баланс</div><b>${fmt(c.balance)} бонусов</b></div>
         <div class="r"><div class="grow">Уровень / кэшбэк</div><b>${c.level.n} · ${c.cashback}%</b></div>
@@ -268,7 +284,7 @@
         <div class="ic">${c.last_author === 'client' ? '🔵' : '✓'}</div>
         <div class="grow">${esc(c.name || '+7 ' + c.phone)}<div class="w">${c.last_author === 'owner' ? 'Вы: ' : ''}${esc(c.last.slice(0, 80))}</div></div>
         <div class="w">${when(c.at)}</div></div>`).join('')
-      : '<div class="empty"><div>💬</div>Сообщений пока нет.<br>Клиенты пишут из раздела «Книга жалоб и предложений».</div>'}</div>
+      : '<div class="empty"><div>💬</div>Сообщений пока нет.<br>Клиенты пишут из раздела «Написать клубу».</div>'}</div>
       <p class="muted small" style="margin:10px 4px">🔵 — ждёт вашего ответа</p>`);
   }
 
@@ -287,6 +303,73 @@
       try { await ({ stats, customers, chats, purchases, settings: () => AdmSettings.render(shell) })[t](); } catch (e) { if (e.status === 403 && /Вход закончился|Неверный ключ/.test(e.message)) Staff.signOut(); else fail(e); }   // другие 403 не выкидывают из админки
     },
     search() { customers($('#q').value).catch(fail); },
+    async employees() {
+      try { EMP = await api('/admin/employees'); } catch (e) { toast(e.message); return; }
+      const L = EMP.limits;
+      modal(`<h3>Сотрудники в клубе</h3>
+        <p class="muted small">Если номер сотрудника есть в клубе, здесь видно его покупки и бонусы. ⚠ — ${L.per_day} и больше покупок за день, ${L.per_month} и больше за 30 дней или ручные бонусы от клуба: стоит проверить, не пробивает ли сотрудник покупки гостей на свой QR.</p>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn main" onclick="Adm.empBulk()">+ Добавить списком</button><button class="btn ghost" style="margin-top:0" onclick="Adm.empEdit(0)">+ Одного</button></div>
+        <div class="list" style="margin-top:12px;max-height:55vh;overflow-y:auto">${EMP.employees.length ? EMP.employees.map(e => `
+          <div class="r tappable" onclick="Adm.empEdit(${e.id})"><div class="grow">${esc(e.name)}${e.note ? ` <span class="muted small">· ${esc(e.note)}</span>` : ''}
+            <div class="w">+7 ${e.phone} · ${e.in_club ? `в клубе · ${fmt(e.purchases_30)} покупок за 30 дн. на ${fmt(e.spent_30)} ₸ · кэшбэк ${fmt(e.cashback_30)}` : 'не зарегистрирован в клубе'}</div>
+            ${e.flags.map(f => `<div class="w" style="color:var(--bad);font-weight:600">⚠ ${esc(f)}</div>`).join('')}</div>
+            ${e.in_club ? `<div style="text-align:right"><b>${fmt(e.balance)}</b><div class="w">бонусов</div></div>` : ''}<div class="go">›</div></div>`).join('')
+          : '<div class="empty">Список пуст. Нажмите «Добавить списком» и вставьте имена и телефоны сотрудников.</div>'}</div>`);
+    },
+    empBulk() {
+      modal(`<h3>Добавить сотрудников списком</h3>
+        <p class="muted small">Каждый сотрудник — с новой строки: имя, фамилия и телефон в любом виде. Например:<br>Айгерим Сапарова +7 701 234 56 78<br>Данияр Ахметов 8 702 345 67 89</p>
+        <textarea class="input" id="empList" rows="8" style="height:auto;min-height:180px;padding:12px;margin-top:10px" placeholder="Имя Фамилия +7 7XX XXX XX XX"></textarea>
+        <button class="btn main" style="margin-top:12px" onclick="Adm.empBulkSave()">Добавить</button>
+        <button class="btn ghost" onclick="Adm.employees()">Назад</button>`);
+    },
+    async empBulkSave() {
+      const text = $('#empList').value.trim(); if (!text) { toast('Вставьте список'); return; }
+      try {
+        const r = await api('/admin/employees/bulk', { method: 'POST', body: { text } });
+        await Adm.employees();
+        if (r.skipped.length) modal(`<h3>Добавлено: ${r.added.length}</h3><p class="muted small">Не добавлены строки:</p>
+          <div class="list">${r.skipped.map(s => `<div class="r"><div class="grow">${esc(s.line)}<div class="w" style="color:var(--bad)">${esc(s.why)}</div></div></div>`).join('')}</div>
+          <button class="btn main" style="margin-top:12px" onclick="Adm.employees()">Понятно</button>`);
+        else toast(`Добавлено: ${r.added.length}`);
+        customers().catch(() => {});
+      } catch (e) { toast(e.message); }
+    },
+    empEdit(id) {
+      const e = (EMP && EMP.employees.find(x => x.id === id)) || { id: 0, name: '', phone: '', note: '', flags: [] };
+      const stats = e.in_club ? `<div class="card list" style="margin-top:12px">
+          <div class="r"><div class="grow">Аккаунт в клубе</div><b>${esc(e.level)} · ${fmt(e.balance)} бонусов</b></div>
+          <div class="r"><div class="grow">Покупок за 30 дней</div><b>${fmt(e.purchases_30)} на ${fmt(e.spent_30)} ₸</b></div>
+          <div class="r"><div class="grow">Кэшбэк за 30 дней</div><b>+${fmt(e.cashback_30)}</b></div>
+          <div class="r"><div class="grow">Потратил бонусов за 30 дней</div><b>${fmt(e.bonus_used_30)}</b></div>
+          <div class="r"><div class="grow">Больше всего покупок за день</div><b>${fmt(e.max_day)}</b></div>
+          <div class="r"><div class="grow">Ручные бонусы от клуба (всего)</div><b>${fmt(e.manual_bonus)}</b></div></div>
+        ${e.flags.map(f => `<p style="color:var(--bad);font-weight:600;margin:8px 2px 0">⚠ ${esc(f)}</p>`).join('')}
+        ${e.last.length ? `<h2>Последние покупки</h2><div class="list">${e.last.map(p => `<div class="r"><div class="grow">${p.brand === 'wd' ? 'WeDrink' : 'DearBox'} · чек ${esc(p.check)}
+          <div class="w">${when(p.at)} · ${fmt(p.total)} ₸${p.bonus_used ? ` · −${fmt(p.bonus_used)} б.` : ''} · +${fmt(p.cashback)} б. · ${p.source === 'paloma' ? 'Paloma' : 'вручную'}</div></div></div>`).join('')}</div>` : ''}
+        <button class="btn ghost" style="margin-top:12px" onclick="Adm.customer('${Staff.arg(e.phone)}')">Открыть карточку клиента</button>`
+        : (id ? '<p class="muted small" style="margin-top:10px">С этим номером в клубе пока никто не зарегистрирован.</p>' : '');
+      modal(`<h3>${id ? esc(e.name) : 'Новый сотрудник'}</h3>${stats}
+        <div class="field" style="margin-top:14px"><label>Имя и фамилия</label><input class="input" id="empN" value="${esc(e.name)}"></div>
+        <div class="field"><label>Телефон</label><input class="input" id="empP" inputmode="tel" value="${e.phone ? '+7' + esc(e.phone) : ''}" placeholder="+7 7XX XXX XX XX"></div>
+        <div class="field"><label>Заметка (необязательно)</label><input class="input" id="empNote" value="${esc(e.note)}" placeholder="Например: кассир DearBox"></div>
+        <button class="btn main" style="margin-top:8px" onclick="Adm.empSave(${id})">Сохранить</button>
+        ${id ? `<button class="link danger-link" onclick="Adm.empDelete(${id},'${Staff.arg(e.name)}')">Убрать из списка сотрудников</button>` : ''}
+        <button class="btn ghost" onclick="Adm.employees()">Назад</button>`);
+    },
+    async empSave(id) {
+      const body = { name: $('#empN').value.trim(), phone: $('#empP').value.trim(), note: $('#empNote').value.trim() };
+      if (!body.name || !body.phone) { toast('Укажите имя и телефон'); return; }
+      try {
+        await api('/admin/employees' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body });
+        toast('Сохранено'); await Adm.employees(); customers().catch(() => {});
+      } catch (e) { toast(e.message); }
+    },
+    async empDelete(id, name) {
+      if (!confirm(`Убрать ${name} из списка сотрудников? Аккаунт в клубе останется.`)) return;
+      try { await api('/admin/employees/' + id, { method: 'DELETE' }); toast('Убран из списка'); await Adm.employees(); customers().catch(() => {}); }
+      catch (e) { toast(e.message); }
+    },
     async group(key) {
       const g = GR.groups.find(x => x.key === key);
       try {

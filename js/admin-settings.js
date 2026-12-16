@@ -192,7 +192,8 @@
     challenge_delete: '🏆 Удалён челлендж', manual_bonus: '✍️ Бонусы вручную', birthday: '🎂 Исправлена дата рождения', paloma_connect: '🔌 Paloma подключена',
     paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан',
     staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник',
-    staff_invite: '🔗 Ссылка входа сотруднику', staff_invite_revoke: '🔗 Ссылка входа отменена', staff_delete: '🗑 Сотрудник удалён' };
+    staff_invite: '🔗 Ссылка входа сотруднику', staff_invite_revoke: '🔗 Ссылка входа отменена', staff_delete: '🗑 Сотрудник удалён',
+    employee_add: '🧑‍🍳 В список сотрудников', employee_edit: '🧑‍🍳 Изменён сотрудник в списке', employee_delete: '🧑‍🍳 Убран из списка сотрудников' };
   function logLine(r) {
     const d = r.details || {}, who = r.actor ? esc(r.actor) : r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
     const what = r.action === 'purchase' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸${d.bonus_used ? ' · −' + fmt(d.bonus_used) + ' б.' : ''} · +${fmt(d.cashback)} б.`
@@ -203,6 +204,7 @@
       : r.action === 'settings' ? esc((d.keys || []).join(', '))
       : r.action === 'staff_invite' || r.action === 'staff_invite_revoke' || r.action === 'staff_delete' ? esc(d.login) + (d.password ? ' · новый пароль' : '')
       : r.action === 'staff_login' ? (d.how ? 'по ссылке' : '')
+      : /^employee_/.test(r.action) ? esc(d.name || (d.names || []).join(', '))
       : r.action === 'staff_create' || r.action === 'staff_update' ? esc(d.login) + (d.active === false ? ' · выключен' : d.active ? ' · включён' : '') + (d.password ? ' · новый пароль' : '')
       : esc(d.title || '');
     return `<div class="r"><div class="grow">${ACTIONS[r.action] || esc(r.action)}<div class="w">${Staff.when(r.at)} · ${who}${what ? ' · ' + what : ''}</div></div></div>`;
