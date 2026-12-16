@@ -8,6 +8,7 @@
   let S = null, CH = [], PAL = null;           // настройки, челленджи, подключение Paloma
   let STAFF = [];                              // сотрудники с личными логинами
   let SHARE = '';                              // текст сообщения со ссылкой входа сотрудника
+  const untilDay = iso => iso ? new Date(iso).toLocaleDateString('ru-RU') : '';   // срок ссылки входа (ISO с временем)
   let shell = null;
 
   // Автосообщения (app/automsg.py на сервере): когда уходит каждое и какие слова подставляются
@@ -170,7 +171,7 @@
       ${card('Сотрудники', `<p class="muted small" style="margin-top:8px">У каждого свой логин и пароль: в журнале видно, кто что сделал.
           Кассир — только касса. Администратор — всё, как владелец.</p>
           <div class="list">${STAFF.length ? STAFF.map(u => `<div class="r tappable" onclick="AdmSet.staff(${u.id})"><div class="grow">${esc(u.name)} <span class="muted small">· ${esc(u.login)}</span>
-            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир'}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}</div></div><div class="go">›</div></div>`).join('')
+            <div class="w">${u.role === 'admin' ? 'администратор' : 'кассир'}${u.active ? '' : ' · <b style="color:var(--bad)">выключен</b>'}${u.last_login_at ? ' · входил ' + Staff.when(u.last_login_at) : ' · ещё не входил'}${u.invite_until && u.active ? ' · ссылка до ' + untilDay(u.invite_until) : ''}</div></div><div class="go">›</div></div>`).join('')
             : '<p class="muted small">Пока никого: кассиры входят общим ключом кассы.</p>'}</div>`, `<button class="chipbtn" onclick="AdmSet.staff(0)">+ Добавить</button>`)}
       ${card('Ручной ввод покупок', `<p class="muted small" style="margin-top:8px">${S.manual_purchases === false
           ? 'Выключен: кассиры проводят покупки только через чек Paloma. Администраторы и владелец могут вводить вручную.'
@@ -185,7 +186,7 @@
     challenge_delete: '🏆 Удалён челлендж', manual_bonus: '✍️ Бонусы вручную', birthday: '🎂 Исправлена дата рождения', paloma_connect: '🔌 Paloma подключена',
     paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан',
     staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник',
-    staff_invite: '🔗 Ссылка входа сотруднику' };
+    staff_invite: '🔗 Ссылка входа сотруднику', staff_invite_revoke: '🔗 Ссылка входа отменена' };
   function logLine(r) {
     const d = r.details || {}, who = r.actor ? esc(r.actor) : r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
     const what = r.action === 'purchase' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸${d.bonus_used ? ' · −' + fmt(d.bonus_used) + ' б.' : ''} · +${fmt(d.cashback)} б.`
@@ -194,7 +195,7 @@
       : r.action === 'paloma_link' ? `чек ${esc(d.number || d.order)}${d.bonus ? ' · −' + fmt(d.bonus) + ' б.' : ''}`
       : r.action === 'manual_bonus' ? `${d.amount > 0 ? '+' : ''}${fmt(d.amount)} · ${esc(d.reason)}`
       : r.action === 'settings' ? esc((d.keys || []).join(', '))
-      : r.action === 'staff_invite' ? esc(d.login)
+      : r.action === 'staff_invite' || r.action === 'staff_invite_revoke' ? esc(d.login)
       : r.action === 'staff_login' ? (d.how ? 'по ссылке' : '')
       : r.action === 'staff_create' || r.action === 'staff_update' ? esc(d.login) + (d.active === false ? ' · выключен' : d.active ? ' · включён' : '') + (d.password ? ' · новый пароль' : '')
       : esc(d.title || '');
@@ -532,8 +533,10 @@
         ${u.id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="stActive"${u.active ? ' checked' : ''}> Может входить</label>
           <p class="muted small">Выключите, если сотрудник уволился: его входы сразу закроются. Смена роли или пароля тоже закрывает его входы.</p>` : ''}
         ${err()}${saveBtn(`AdmSet.saveStaff(${u.id})`)}
-        ${u.id && u.active ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id})">Отправить ссылку для входа</button>
-          <p class="muted small" style="margin-top:6px">Новый телефон или сотрудник вышел из кассы — отправьте ссылку: он войдёт без пароля, пароль не меняется.</p>` : ''}`);
+        ${u.id && u.active ? `<button class="btn ghost" onclick="AdmSet.invite(${u.id})">${u.invite_until ? 'Новая ссылка для входа' : 'Отправить ссылку для входа'}</button>
+          ${u.invite_until ? `<button class="btn ghost" style="color:var(--bad)" onclick="AdmSet.revokeInvite(${u.id})">Отменить ссылку (действует до ${untilDay(u.invite_until)})</button>` : ''}
+          <p class="muted small" style="margin-top:6px">По ссылке сотрудник входит без пароля — сколько угодно раз, 90 дней. Пароль не меняется.
+            Новая ссылка отменяет прежнюю. Переслали не тому — «Отменить ссылку».</p>` : ''}`);
     },
     genPass() {
       const abc = 'abcdefghijkmnpqrstuvwxyz23456789', rnd = new Uint32Array(10); crypto.getRandomValues(rnd);
@@ -568,10 +571,11 @@
       try { r = await api(`/admin/staff/${id}/invite`, { method: 'POST' }); } catch (e) { showErr(e); return; }
       const page = new URL(r.role === 'admin' ? 'admin.html' : 'cashier.html', location.href).href, link = page + '#invite=' + r.token;
       SHARE = `Здравствуйте, ${r.name}! Ваш вход в ${r.role === 'admin' ? 'админку' : 'кассу'} Bubble Club.\n\n`
-        + `1) Откройте ссылку на телефоне, где будете работать, — войдёте сразу, без пароля. Ссылка одноразовая, действует ${r.hours} часа:\n${link}\n\n`
+        + `1) Откройте ссылку на телефоне или компьютере, где будете работать, — войдёте сразу, без пароля. `
+        + `Сохраните это сообщение: ссылка работает ${r.days} дней, по ней можно входить снова. Никому её не пересылайте:\n${link}\n\n`
         + `2) Если ссылка не сработала — откройте ${page}\nЛогин: ${r.login}\n` + (password ? `Пароль: ${password}` : 'Пароль — спросите у администратора');
       modal(`<h3>Отправьте сотруднику</h3>
-        <p>Ссылка входа для <b>${esc(r.name)}</b> — одноразовая, действует ${r.hours} часа.${password ? ' Пароль больше нигде не показывается.' : ' Прежняя ссылка больше не работает.'}</p>
+        <p>Ссылка входа для <b>${esc(r.name)}</b> — многоразовая, действует до ${untilDay(r.until)}.${password ? ' Пароль больше нигде не показывается.' : ' Прежняя ссылка больше не работает.'}</p>
         <div class="card" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px">${esc(SHARE)}</div>
         <a class="btn wa" style="margin-top:14px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(SHARE)}" target="_blank" rel="noopener">Отправить в WhatsApp</a>
         ${navigator.share ? '<button class="btn ghost" onclick="AdmSet.shareMore()">Отправить в Telegram или другое приложение</button>' : ''}
@@ -579,6 +583,11 @@
         <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button>`);
     },
     shareMore() { navigator.share({ text: SHARE }).catch(() => {}); },
+    async revokeInvite(id) {
+      if (!confirm('Отменить ссылку входа? По ней больше нельзя будет войти. Телефоны, где сотрудник уже вошёл, продолжат работать.')) return;
+      try { await api(`/admin/staff/${id}/invite`, { method: 'DELETE' }); STAFF = await api('/admin/staff'); Staff.close(); view(); toast('Ссылка отменена'); }
+      catch (e) { showErr(e); }
+    },
     async copyShare() {
       try { await navigator.clipboard.writeText(SHARE); toast('Скопировано — вставьте в сообщение сотруднику'); }
       catch (e) { toast('Не удалось скопировать — выделите текст вручную'); }

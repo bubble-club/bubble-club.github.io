@@ -6,8 +6,8 @@
   const app = $('#app');
   let tab = store.get('club:admintab') || 'stats';
 
-  if (Staff.invite('Админка клуба', 'owner')) return;          // одноразовая ссылка входа от владельца
-  if (!Staff.key() || store.get('club:staffrole') !== 'owner') { app.innerHTML = Staff.loginView('Админка клуба', 'owner'); return; }
+  if (Staff.invite('Админка клуба', 'owner')) return;          // ссылка входа от владельца (#invite=…)
+  if (!Staff.key() || Staff.role() !== 'owner') { app.innerHTML = Staff.loginView('Админка клуба', 'owner'); return; }
 
   const TABS = [['stats', 'chart', 'Сводка'], ['customers', 'profile.png', 'Клиенты'], ['chats', 'chat', 'Сообщения'], ['purchases', 'history.png', 'Покупки'], ['settings', 'settings', 'Настройки']];
 
@@ -284,7 +284,7 @@
   window.Adm = {
     async open(t) {
       tab = t; store.set('club:admintab', t); loading();
-      try { await ({ stats, customers, chats, purchases, settings: () => AdmSettings.render(shell) })[t](); } catch (e) { if (e.status === 403) { Staff.store.set('club:staffkey', ''); location.reload(); } else fail(e); }
+      try { await ({ stats, customers, chats, purchases, settings: () => AdmSettings.render(shell) })[t](); } catch (e) { if (e.status === 403 && /Вход закончился|Неверный ключ/.test(e.message)) Staff.signOut(); else fail(e); }   // другие 403 не выкидывают из админки
     },
     search() { customers($('#q').value).catch(fail); },
     async group(key) {

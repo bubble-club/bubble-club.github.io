@@ -3,6 +3,21 @@
   'use strict';
   const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
     set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+  // Касса и админка — отдельные входы на одном устройстве (16.12.2026). Раньше они делили один ключ в браузере:
+  // вход кассира (паролем или по ссылке) выкидывал из админки, а «Выйти» на кассе — и из админки тоже.
+  const PAGE = /\/admin(\.html)?$/.test(location.pathname) ? 'admin' : 'cashier';
+  const sk = (n, page) => `club:${n}:${page || PAGE}`;
+  const setSession = (page, token, role, name) => {
+    store.set(sk('staffkey', page), token); store.set(sk('staffrole', page), role); store.set(sk('staffname', page), name);
+  };
+  (function migrate() {          // старый общий вход — в обе страницы (в админку — только вход владельца/администратора)
+    const old = store.get('club:staffkey');
+    if (!old) return;
+    const role = store.get('club:staffrole'), name = store.get('club:staffname');
+    if (!store.get(sk('staffkey', 'cashier'))) setSession('cashier', old, role, name);
+    if (role === 'owner' && !store.get(sk('staffkey', 'admin'))) setSession('admin', old, role, name);
+    ['club:staffkey', 'club:staffrole', 'club:staffname'].forEach(k => store.set(k, ''));
+  })();
 
   const SOFT = 'fill="#BFEDE6"', TEAL = 'stroke="#12A89D"';
   const NAV = {
@@ -22,7 +37,9 @@
   const Staff = window.Staff = {
     store,
     apiBase() { return (store.get('club:api') || window.CLUB_API || '').replace(/\/$/, ''); },
-    key() { return store.get('club:staffkey'); },
+    key() { return store.get(sk('staffkey')); },
+    role() { return store.get(sk('staffrole')); },
+    signOut() { setSession(PAGE, '', '', ''); location.reload(); },
     async api(path, opts = {}) {
       const base = Staff.apiBase();
       if (!base) throw new Error('Не указан адрес сервера клуба');
@@ -39,7 +56,7 @@
           : typeof data.detail === 'string' ? data.detail : 'Ошибка сервера (' + res.status + ')';
         // Личный вход закончился (30 дней), выключен или сменили пароль — на экран входа
         if (res.status === 403 && Staff.key().startsWith('st_') && /Вход закончился/.test(msg)) {
-          store.set('club:staffkey', ''); store.set('club:staffrole', ''); location.reload();
+          Staff.signOut();
         }
         const err = new Error(msg);
         err.status = res.status; throw err;
@@ -89,7 +106,8 @@
         <h1>${title}</h1>
         ${byKey ? `<p class="lead">Запасной вход по ключу доступа из настроек сервера.</p>${url}
         <div class="field"><label>Ключ доступа</label><input class="input" id="staffKey" type="password" autocomplete="off" placeholder="••••••••" onkeydown="if(event.key==='Enter')Staff.login('${role}')"></div>`
-        : `<p class="lead">Войдите под своим логином — его выдаёт владелец или администратор. Вход держится 30 дней на этом устройстве.</p>${url}
+        : `<p class="lead">Войдите под своим логином — его выдаёт владелец или администратор. Вход держится 30 дней на этом устройстве.</p>
+        <div class="bonus-note" style="background:var(--gold-soft)"><span>Проще всего — <b>откройте ссылку для входа</b> из сообщения администратора в WhatsApp или Telegram: войдёте без пароля. Нет ссылки — попросите её у администратора.</span></div>${url}
         <div class="field"><label>Логин</label><input class="input" id="staffLogin" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
         <div class="field"><label>Пароль</label><input class="input" id="staffPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')Staff.loginPw('${role}')"></div>`}
         <div class="error" id="err"></div>
@@ -98,19 +116,19 @@
         <button class="btn ghost" style="margin-top:8px" onclick="document.getElementById('app').innerHTML=Staff.loginView('${Staff.esc(title)}','${role}',${!byKey})">${byKey ? 'Войти по логину и паролю' : 'Войти по ключу доступа'}</button>
       </div>`;
     },
-    // Вход по одноразовой ссылке от владельца: …/cashier.html#invite=inv_… (16.12.2026). Токен стоит после #: он не уходит
+    // Вход по ссылке от владельца (многоразовая, 90 дней): …/cashier.html#invite=inv_… (16.12.2026). Токен стоит после #: он не уходит
     // на GitHub Pages, а превью ссылки в WhatsApp/Telegram его не тратит (код страницы там не выполняется).
     // Вернёт true, если страница входит по ссылке (дальше она перезагрузится сама).
     invite(title, role) {
       const m = /[#&]invite=(inv_[\w-]+)/.exec(location.hash);
       if (!m) return false;
-      history.replaceState(null, '', location.pathname + location.search);       // ссылка одноразовая — убираем из адреса
+      history.replaceState(null, '', location.pathname + location.search);       // токен убираем из адреса: не останется в истории и закладках
       const app = document.getElementById('app');
       app.innerHTML = `<div class="auth"><img class="logo" src="icons/icon-512.png" alt="Bubble Club"><h1>${title}</h1><p class="lead">Входим по ссылке…</p></div>`;
       Staff.api('/staff/invite', { method: 'POST', body: { token: m[1] } }).then(r => {
-        store.set('club:staffkey', r.token); store.set('club:staffrole', r.role); store.set('club:staffname', r.name);
-        if (role === 'owner' && r.role !== 'owner') location.replace('cashier.html');   // ссылка кассира открыта в админке
-        else location.reload();
+        if (role === 'owner' && r.role !== 'owner') {           // ссылка кассира открыта в админке — вход в кассу, админка не трогается
+          setSession('cashier', r.token, r.role, r.name); location.replace('cashier.html');
+        } else { setSession(PAGE, r.token, r.role, r.name); location.reload(); }
       }).catch(e => {
         app.innerHTML = Staff.loginView(title, role);
         document.getElementById('err').textContent = e.message;
@@ -128,7 +146,7 @@
           await fetch(Staff.apiBase() + '/staff/logout', { method: 'POST', headers: { 'X-Admin-Key': r.token } }).catch(() => {});
           throw new Error('Это вход кассира — в админку пускают администраторов и владельца');
         }
-        store.set('club:staffkey', r.token); store.set('club:staffrole', r.role); store.set('club:staffname', r.name); location.reload();
+        setSession(PAGE, r.token, r.role, r.name); location.reload();
       } catch (e) { err.textContent = e.message; }
     },
     async login(role) {
@@ -136,20 +154,21 @@
       const err = document.getElementById('err');
       if (!url || !key) { err.textContent = 'Заполните адрес сервера и ключ'; return; }
       if (url !== (window.CLUB_API || '').replace(/\/$/, '')) store.set('club:api', url);
-      store.set('club:staffkey', key);
+      store.set(sk('staffkey'), key);
       try {
         const who = await Staff.api('/admin/whoami');
         if (role === 'owner' && who.role !== 'owner') throw new Error('Это ключ кассира — для админки нужен ключ владельца');
-        store.set('club:staffrole', who.role); location.reload();
-      } catch (e) { store.set('club:staffkey', ''); err.textContent = e.message; }
+        store.set(sk('staffrole'), who.role); location.reload();
+      } catch (e) { store.set(sk('staffkey'), ''); err.textContent = e.message; }
     },
     async logout() {
       if (!confirm('Выйти на этом устройстве?')) return;
-      const key = Staff.key();
-      if (key.startsWith('st_')) await fetch(Staff.apiBase() + '/staff/logout', { method: 'POST', headers: { 'X-Admin-Key': key } }).catch(() => {});
-      store.set('club:staffkey', ''); store.set('club:staffrole', ''); store.set('club:staffname', ''); location.reload();
+      const key = Staff.key(), other = store.get(sk('staffkey', PAGE === 'admin' ? 'cashier' : 'admin'));
+      // тот же вход открыт и на другой странице (после переноса старого общего входа) — на сервере его не закрываем
+      if (key.startsWith('st_') && key !== other) await fetch(Staff.apiBase() + '/staff/logout', { method: 'POST', headers: { 'X-Admin-Key': key } }).catch(() => {});
+      Staff.signOut();
     },
-    name() { return store.get('club:staffname'); },
+    name() { return store.get(sk('staffname')); },
 
     // Сканер QR камерой (библиотека jsQR). onCode(text) вызывается один раз
     scan(onCode) {
