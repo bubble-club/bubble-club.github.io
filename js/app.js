@@ -365,11 +365,9 @@
     const n = ((mac[o] & 127) << 24 | mac[o + 1] << 16 | mac[o + 2] << 8 | mac[o + 3]) % 1000000;
     return { text: clientCode() + '-' + String(n).padStart(6, '0'), left: step - (now / 1000) % step, step, counter };
   }
-  // Ссылка-приглашение: через бота клуба (если он настроен на сервере), иначе — на сайт
-  function inviteLink() {
-    const bot = srvCfg && srvCfg.bot_username;
-    return LIVE && bot ? `https://t.me/${bot}?start=${refCode()}` : location.origin + location.pathname + '?ref=' + refCode();
-  }
+  // Ссылка-приглашение — всегда на сайт клуба (решение владельца 17.12.2026; раньше вела в бота Telegram).
+  // Код друга запоминается (club:ref) и уходит на сервер при любом входе, в том числе через Telegram (authBody)
+  function inviteLink() { return location.origin + location.pathname + '?ref=' + refCode(); }
   function refCode() { return LIVE && S.live ? S.live.ref : 'FR' + ((S.user && S.user.phone) || '000000').slice(4, 10); }
 
   // ---------- Вход ----------
@@ -437,13 +435,14 @@
 
   // Листы знакомства (переписаны 17.12.2026 по просьбе владельца): первый — одна крупная фраза; цифры — из настроек (/config)
   const slides = () => [
-    { art: () => '<img class="art-logo" src="icons/icon-512.png" alt="">', t: 'Покупайте в WeDrink и DearBox — бонусы и уровень у вас общие', d: '' },
+    { art: () => '<img class="art-logo" src="icons/icon-512.png" alt="">', t: 'WeDrink и DearBox — общие бонусы и общий уровень', d: '' },
     WELCOME_MODE === 'register' && WELCOME_BONUS && { art: () => `<div class="big-chest">${ic('gift')}</div>`,
       t: `${fmt(WELCOME_BONUS)} ${bonusov(WELCOME_BONUS)} в подарок за регистрацию`,
-      d: `Потратьте их в DearBox. А с каждой покупки мы возвращаем ${LEVELS[0].cb === LEVELS[LEVELS.length - 1].cb ? LEVELS[0].cb + '%' : `от ${LEVELS[0].cb}% до ${LEVELS[LEVELS.length - 1].cb}%`} бонусами: 1 бонус = 1 ₸.` },
+      d: `С каждой покупки возвращаем ${LEVELS[0].cb === LEVELS[LEVELS.length - 1].cb ? LEVELS[0].cb + '%' : `от ${LEVELS[0].cb}% до ${LEVELS[LEVELS.length - 1].cb}%`} бонусами: 1 бонус = 1 ₸. Подарочные бонусы можно потратить в DearBox.` },
+    // Два листа про уровни слиты в один (решение владельца 17.12.2026)
     { art: () => `<div class="ladder">${LEVELS.map((l, i) => `<div><i style="height:${32 + i * 22}px;background:${lvlColor(l)}"></i><span>${l.cb}%</span></div>`).join('')}</div>`,
-      t: 'Чем больше покупок, тем выше кэшбэк', d: '5 уровней: Bronze, Silver, Gold, Platinum и Legend. Уровень зависит от покупок за последние 12 месяцев.' },
-    { art: () => `<div class="pets">${LEVELS.slice(0, 3).map(l => `<img src="${petSrc(l)}" alt="">`).join('')}</div>`, t: 'Подарок на каждом уровне', d: 'Новый уровень — больше кэшбэк и подарок в DearBox. На Platinum и Legend — подарок-сюрприз.' },
+      t: 'Больше покупок — выше кэшбэк и подарки',
+      d: '5 уровней: Bronze, Silver, Gold, Platinum и Legend. Уровень зависит от покупок за 12 месяцев. На каждом новом — больше кэшбэк и подарок в DearBox.' },
     BIRTHDAY.enabled && { art: () => `<div class="big-chest">${ic('cake')}</div>`,
       t: `${BIRTHDAY.days === 3 ? 'В неделю дня рождения' : 'В день рождения'} — кэшбэк ${BIRTHDAY.cashback}%`,
       d: `${BIRTHDAY.days ? bdayPeriod()[0].toUpperCase() + bdayPeriod().slice(1) : 'В день рождения'} вы получаете ${BIRTHDAY.cashback}% бонусами со всех покупок. Нужно только указать дату рождения.` },
@@ -1292,9 +1291,8 @@
     },
     shareInvite() {
       // Только код приглашения (FR…), а не код клиента (C…): по коду клиента кассир начисляет и списывает бонусы.
-      // Ссылка на бота: друг попадает в мини-приложение, и код не теряется при любом способе входа
-      const url = inviteLink(), site = location.origin + location.pathname + '?ref=' + refCode();
-      const text = `Присоединяйся к Bubble Club — кэшбэк и подарки в WeDrink и DearBox: ${url}` + (url !== site ? `\nИли в браузере: ${site}` : '');
+      const url = inviteLink();
+      const text = `Присоединяйся к Bubble Club — кэшбэк и подарки в WeDrink и DearBox: ${url}`;
       if (navigator.share) navigator.share({ title: 'Bubble Club', text, url }).catch(() => {});
       else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Ссылка скопирована'), () => toast(url));
       else toast(url);
