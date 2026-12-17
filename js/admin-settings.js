@@ -193,7 +193,8 @@
     paloma_disconnect: '🔌 Paloma отключена', paloma_locations: '🔌 Бренды точек Paloma', paloma_link: '🧾 Чек Paloma привязан',
     staff_login: '🔑 Вход сотрудника', staff_create: '👤 Новый сотрудник', staff_update: '👤 Изменён сотрудник',
     staff_invite: '🔗 Ссылка входа сотруднику', staff_invite_revoke: '🔗 Ссылка входа отменена', staff_delete: '🗑 Сотрудник удалён',
-    employee_add: '🧑‍🍳 В список сотрудников', employee_edit: '🧑‍🍳 Изменён сотрудник в списке', employee_delete: '🧑‍🍳 Убран из списка сотрудников' };
+    employee_add: '🧑‍🍳 В список сотрудников', employee_edit: '🧑‍🍳 Изменён сотрудник в списке', employee_delete: '🧑‍🍳 Убран из списка сотрудников',
+    broadcast: '📣 Рассылка гостям', broadcast_delete: '🗑 Рассылка удалена у гостей' };
   function logLine(r) {
     const d = r.details || {}, who = r.actor ? esc(r.actor) : r.role === 'owner' ? 'владелец' : r.role === 'paloma' ? 'Paloma' : 'касса';
     const what = r.action === 'purchase' ? `чек ${esc(d.check)} · ${fmt(d.total)} ₸${d.bonus_used ? ' · −' + fmt(d.bonus_used) + ' б.' : ''} · +${fmt(d.cashback)} б.`

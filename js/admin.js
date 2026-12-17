@@ -442,9 +442,23 @@
     },
     journal() {
       const j = (GR && GR.journal) || [];
+      // Рассылку можно удалить у гостей (17.12.2026): из «Сообщений от клуба» и ленты; запись в журнале остаётся
       modal(`<h3>Журнал рассылок</h3><div class="list" style="margin-top:8px;max-height:60vh;overflow-y:auto">${j.length ? j.map(x => `
-        <div class="r"><div class="grow">${x.important ? '<span class="badge new">важное</span> ' : ''}${esc(x.text)}<div class="w">${when(x.at)} · ${esc(x.group_title)} · ${esc(x.actor || 'владелец')}</div></div>
+        <div class="r" style="align-items:flex-start"><div class="grow"${x.deleted ? ' style="opacity:.55"' : ''}>${x.important ? '<span class="badge new">важное</span> ' : ''}${x.deleted ? '<span class="badge gray">удалена</span> ' : ''}${esc(x.text)}
+          <div class="w">${when(x.at)} · ${esc(x.group_title)} · ${esc(x.actor || 'владелец')}${x.deleted ? ` · удалил(а) ${esc(x.deleted_by || 'владелец')} ${when(x.deleted_at)}` : ''}</div>
+          ${!x.deleted && x.sent ? `<button class="link" style="color:var(--bad);margin-top:4px" onclick="Adm.bcDelete(${x.id})">Удалить у гостей</button>` : ''}</div>
           <div style="text-align:right"><b>${fmt(x.sent)}</b><div class="w">получили</div></div></div>`).join('') : '<div class="empty">Рассылок ещё не было</div>'}</div>`);
+    },
+    async bcDelete(id) {
+      const x = ((GR && GR.journal) || []).find(b => b.id === id);
+      if (!x || !confirm(`Удалить рассылку у ${fmt(x.sent)} гостей?\n\n«${x.text.slice(0, 120)}»\n\nОна пропадёт из «Сообщений от клуба» и ленты в приложении. `
+        + 'Сообщения в Telegram и push-уведомления уже на телефонах гостей — их вернуть нельзя.')) return;
+      try {
+        await api('/admin/broadcasts/' + id, { method: 'DELETE' });
+        GR = await api('/admin/groups');
+        Adm.journal();
+        toast('Рассылка удалена у гостей');
+      } catch (e) { toast(e.message); }
     },
     period(d) { period = d; store.set('club:adminperiod', String(d)); Adm.open('stats'); },
     detail(k) { if (A && DETAILS[k]) modal(DETAILS[k]() + '<button class="btn ghost" style="margin-top:14px" onclick="Staff.close()">Закрыть</button>'); },
