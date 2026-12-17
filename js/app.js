@@ -428,8 +428,6 @@
       <div class="field"><label>Пол</label><div class="seg" id="sx">
         <button class="${u.gender === 'f' ? 'on' : ''}" onclick="A.pickSex('f')">Женский</button>
         <button class="${u.gender === 'm' ? 'on' : ''}" onclick="A.pickSex('m')">Мужской</button></div></div>
-      ${LIVE ? `<div class="field"><label>Код друга (если вас пригласили)</label>
-        <input class="input" id="refc" value="${esc(store.get('club:ref'))}" placeholder="FR123456" autocapitalize="characters" maxlength="8"></div>` : ''}
       ${WELCOME_MODE === 'profile' && WELCOME_BONUS ? `<div class="bonus-note">${ic('gift')}+${WELCOME_BONUS} бонусов за заполненный профиль</div>` : ''}
       <div class="error" id="err"></div>
       <div class="spacer"></div>
@@ -437,20 +435,27 @@
     </div>`;
   };
 
-  const SLIDES = [
-    // Картинки знакомства: логотип клуба, лесенка уровней, значки уровней
-    { art: () => '<img class="art-logo" src="icons/icon-512.png" alt="">', t: 'Один клуб на два места', d: 'Покупайте в WeDrink и DearBox — бонусы и уровень общие.' },
+  // Листы знакомства (переписаны 17.12.2026 по просьбе владельца): первый — одна крупная фраза; цифры — из настроек (/config)
+  const slides = () => [
+    { art: () => '<img class="art-logo" src="icons/icon-512.png" alt="">', t: 'Покупайте в WeDrink и DearBox — бонусы и уровень у вас общие', d: '' },
+    WELCOME_MODE === 'register' && WELCOME_BONUS && { art: () => `<div class="big-chest">${ic('gift')}</div>`,
+      t: `${fmt(WELCOME_BONUS)} ${bonusov(WELCOME_BONUS)} в подарок за регистрацию`,
+      d: `Потратьте их в DearBox. А с каждой покупки мы возвращаем ${LEVELS[0].cb === LEVELS[LEVELS.length - 1].cb ? LEVELS[0].cb + '%' : `от ${LEVELS[0].cb}% до ${LEVELS[LEVELS.length - 1].cb}%`} бонусами: 1 бонус = 1 ₸.` },
     { art: () => `<div class="ladder">${LEVELS.map((l, i) => `<div><i style="height:${32 + i * 22}px;background:${lvlColor(l)}"></i><span>${l.cb}%</span></div>`).join('')}</div>`,
       t: 'Чем больше покупок, тем выше кэшбэк', d: '5 уровней: Bronze, Silver, Gold, Platinum и Legend. Уровень зависит от покупок за последние 12 месяцев.' },
     { art: () => `<div class="pets">${LEVELS.slice(0, 3).map(l => `<img src="${petSrc(l)}" alt="">`).join('')}</div>`, t: 'Подарок на каждом уровне', d: 'Новый уровень — больше кэшбэк и подарок в DearBox. На Platinum и Legend — подарок-сюрприз.' },
-  ];
+    BIRTHDAY.enabled && { art: () => `<div class="big-chest">${ic('cake')}</div>`,
+      t: `${BIRTHDAY.days === 3 ? 'В неделю дня рождения' : 'В день рождения'} — кэшбэк ${BIRTHDAY.cashback}%`,
+      d: `${BIRTHDAY.days ? bdayPeriod()[0].toUpperCase() + bdayPeriod().slice(1) : 'В день рождения'} вы получаете ${BIRTHDAY.cashback}% бонусами со всех покупок. Нужно только указать дату рождения.` },
+  ].filter(Boolean);
   let slide = 0;
   V.onboarding = () => {
+    const SLIDES = slides(); slide = Math.min(slide, SLIDES.length - 1);
     const s = SLIDES[slide];
     return `
     <div class="auth">
       <div style="text-align:right"><button class="link" onclick="A.finishOnboarding()">Пропустить</button></div>
-      <div class="slide"><div class="art">${s.art()}</div><h1>${s.t}</h1><p class="lead">${s.d}</p></div>
+      <div class="slide"><div class="art">${s.art()}</div><h1>${s.t}</h1>${s.d ? `<p class="lead">${s.d}</p>` : ''}</div>
       <div class="spacer"></div>
       <div class="dots">${SLIDES.map((_, i) => `<i class="${i === slide ? 'on' : ''}"></i>`).join('')}</div>
       <button class="btn main" onclick="A.nextSlide()">${slide < SLIDES.length - 1 ? 'Дальше' : 'Начать'}</button>
@@ -473,25 +478,27 @@
   function installHow() {
     const how = rows => `<div class="how">${rows.map(([i, t], n) => `<div class="st"><span class="n">${n + 1}</span><span class="i">${i}</span><span>${t}</span></div>`).join('')}</div>`;
     if (standalone) return `<div class="bonus-note">${ic('check')}Клуб уже на экране «Домой»</div>`;
-    if (TG) return `<p class="lead">Из Telegram значок не добавить. Откройте клуб в браузере — входить заново не придётся.</p>
+    if (TG) return `<p class="lead">Значок клуба будет рядом с другими приложениями — QR для кассы откроется в одно касание.</p>
+      <p class="lead" style="margin-top:8px">Из Telegram значок не добавить: нажмите «Открыть в браузере», там покажем, как это сделать. Входить заново не нужно.</p>
       <button class="btn main" style="margin-top:16px" onclick="A.openInBrowser()">Открыть в браузере</button>`;
-    if (deferredPrompt) return `<p class="lead">Одно нажатие — и значок клуба появится на экране телефона.</p>
-      <button class="btn main" style="margin-top:16px" onclick="A.install()">Установить</button>`;
+    if (deferredPrompt) return `<p class="lead">Одно нажатие — и значок клуба появится на главном экране, рядом с другими приложениями.</p>
+      <button class="btn main" style="margin-top:16px" onclick="A.install()">Добавить на главный экран</button>`;
     if (isIOS && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(navigator.userAgent))
       return `<p class="lead">На iPhone значок добавляется только из Safari. Откройте эту страницу в Safari и вернитесь сюда.</p>`;
     // iOS 26: «Поделиться» спрятана в меню ≡ рядом с адресом; на старых iPhone — сразу кнопка внизу экрана
-    if (isIOS) return how([[ic('menu'), 'Нажмите ≡ (три линии) рядом с адресом внизу экрана. На старых iPhone — сразу «Поделиться» (квадрат со стрелкой)'],
-      [ic('share'), 'Выберите «Поделиться», затем «Ещё», если в списке нет нужного пункта'],
-      [ic('plussq'), 'Нажмите «На экран „Домой“», затем «Добавить»']]);
-    if (isAndroid) return how([[ic('dotsv'), 'Нажмите ⋮ вверху справа в Chrome'],
-      [ic('plussq'), '«Установить приложение» или «Добавить на главный экран»'], [ic('check'), 'Подтвердите — значок появится на экране']]);
+    const intro = '<p class="lead">Значок клуба появится рядом с другими приложениями — QR для кассы откроется в одно касание. Это 3 шага:</p>';
+    if (isIOS) return intro + how([[ic('menu'), 'Внизу экрана нажмите ≡ (три полоски) рядом с адресом сайта. На старых iPhone сразу нажмите «Поделиться» — квадрат со стрелкой'],
+      [ic('share'), 'Выберите «Поделиться». Если нужного пункта не видно — пролистайте вниз или нажмите «Ещё»'],
+      [ic('plussq'), 'Нажмите «На экран „Домой“», затем «Добавить» — готово']]);
+    if (isAndroid) return intro + how([[ic('dotsv'), 'В Chrome нажмите ⋮ (три точки) вверху справа'],
+      [ic('plussq'), 'Выберите «Добавить на главный экран» или «Установить приложение»'], [ic('check'), 'Нажмите «Добавить» — значок появится на экране']]);
     return `<p class="lead">Откройте клуб на телефоне: на iPhone — в Safari, на Android — в Chrome. Там появится подсказка.</p>`;
   }
   V.start = () => {
     const steps = S.startSteps || [], i = Math.min(S.startStep || 0, steps.length - 1), k = steps[i];
     const body = {
       install: `<div class="slide"><div class="art"><img class="art-logo" src="icons/icon-512.png" alt=""></div>
-        <h1>Клуб на экране телефона</h1></div>${installHow()}`,
+        <h1>Добавьте клуб на главный экран</h1></div>${installHow()}`,
       push: `<div class="slide"><div class="art"><div class="big-chest">${ic('bell')}</div></div><h1>Включите уведомления</h1>
         <p class="lead">Чтобы не пропустить подарок на день рождения и начисление бонусов.</p></div>
         <button class="btn main" style="margin-top:16px" onclick="A.startPush()">Включить уведомления</button>`,
@@ -509,8 +516,7 @@
       <button class="btn ghost" onclick="A.startSkip('${k}')">${i < steps.length - 1 ? 'Позже' : 'Позже, перейти в клуб'}</button>
     </div>`;
   };
-  V.install = () => `${bar('Установить на телефон', 'profile')}<div class="pad"><div class="card">${installHow()}</div>
-    <p class="muted small" style="margin:12px 4px">Значок открывает клуб в одно касание: QR для кассы, бонусы и подарки — без поиска в браузере.</p></div>`;
+  V.install = () => `${bar('Значок на главный экран', 'profile')}<div class="pad"><div class="card">${installHow()}</div></div>`;
 
   // ---------- Главная ----------
   V.home = () => {
@@ -522,8 +528,8 @@
       <div><div class="brands">Bubble Club</div><div class="hi">${name}</div></div>
       <button class="icon-btn" onclick="A.go('events')" aria-label="Уведомления">${ic('bell')}${ready ? '<i class="dot"></i>' : ''}</button>
     </div>
-    <div class="install" id="install"><img src="icons/icon-192.png" alt=""><div id="installText"><b>Установите приложение</b>Иконка клуба на экране телефона</div>
-      <button id="installBtn" onclick="A.install()">Установить</button><button class="x" onclick="A.hideInstall()" aria-label="Скрыть">${ic('x')}</button></div>
+    <div class="install" id="install"><img src="icons/icon-192.png" alt=""><div id="installText"><b>Добавьте клуб на главный экран</b>Значок как у приложения — QR в одно касание</div>
+      <button id="installBtn" onclick="A.install()">Добавить</button><button class="x" onclick="A.hideInstall()" aria-label="Скрыть">${ic('x')}</button></div>
     <div class="pad">
       <div class="hero lvl-card" style="${heroBg(c)}">
         <div class="char"><img src="${petSrc(c)}" alt="${esc(c.name)}"></div>
@@ -539,7 +545,7 @@
         <button class="qrbtn" onclick="A.showQR()">${ic('qr')}Показать QR на кассе</button>
       </div>
       ${welcomeLeft() ? `<div class="card next note-gold" style="margin-top:12px"><div class="chest">${ic('gift')}</div>
-        <div><b>${fmt(welcomeLeft())} ${bonusov(welcomeLeft())} — подарок на первый напиток в DearBox</b><p>Покажите QR на кассе DearBox и оплатите ими до ${MAX_BONUS}% чека.</p></div></div>` : ''}
+        <div><b>${welcomeLeft() >= WELCOME_BONUS ? `Дарим ${fmt(WELCOME_BONUS)} ${bonusov(WELCOME_BONUS)} за регистрацию` : `Осталось ${fmt(welcomeLeft())} ${bonusov(welcomeLeft())} за регистрацию`}. Потратьте их в DearBox</b><p>Покажите QR на кассе DearBox и оплатите ими до ${MAX_BONUS}% чека.</p></div></div>` : ''}
       ${bdayActive() ? `<div class="card next note-gold" style="margin-top:12px"><div class="chest">${ic('cake')}</div>
         <div><b>Подарочный кэшбэк ${BIRTHDAY.cashback}% до ${isoDay(S.live.bdayUntil)}</b><p>В честь дня рождения — на все покупки в WeDrink и DearBox.</p></div></div>` : ''}
 
@@ -706,7 +712,7 @@
         ${row(ic('chat'), 'Написать клубу', "A.go('feedback')", newBadge(unread('chat')))}
       </div>
       <div class="card list" style="margin-top:12px">
-        ${standalone ? '' : row(ic('mobile'), 'Установить на телефон', "A.go('install')")}
+        ${standalone ? '' : row(ic('mobile'), 'Добавить значок на главный экран', "A.go('install')")}
         ${row(ic('bell'), 'Уведомления', "A.go('settings')")}
         ${row(ic('doc'), 'Правила клуба', "A.go('rules')")}
         ${row(ic('doc'), 'Пользовательское соглашение', "A.go('terms')")}
@@ -1051,11 +1057,9 @@
       const bd = bdayValue(), sx = A._sex || (S.user && S.user.gender);
       if (bd === null) { $('#err').textContent = 'Выберите и день, и месяц рождения — или оставьте оба поля пустыми'; return; }
       if (LIVE) {
-        const ref = ($('#refc') ? $('#refc').value : '').trim().toUpperCase();
+        // Поля «Код друга» здесь нет (17.12.2026): код из ссылки-приглашения сервер получает уже при входе
         api('/me/profile', { method: 'PUT', body: { name: $('#nm').value.trim(), birthday: bd || null, gender: sx || '' } })
-          // Код друга: «уже приглашён по ссылке» (409) — не ошибка, просто идём дальше
-          .then(() => ref ? api('/me/referral', { method: 'POST', body: { code: ref } }).catch(e => { if (!/один раз/.test(e.message)) throw e; }) : null)
-          .then(() => { store.set('club:ref', ''); return sync(); }).then(() => go('onboarding'))
+          .then(() => sync()).then(() => go('onboarding'))
           .catch(e => { $('#err').textContent = e.message; });
         return;
       }
@@ -1064,7 +1068,7 @@
       if (WELCOME_MODE === 'profile') { S.balance += WELCOME_BONUS; S.events.push({ e: '🎉', text: `Приветственные +${WELCOME_BONUS} бонусов за профиль`, at: now() }); }
       save(); go('onboarding');
     },
-    nextSlide() { if (slide < SLIDES.length - 1) { slide++; render(); } else A.finishOnboarding(); },
+    nextSlide() { if (slide < slides().length - 1) { slide++; render(); } else A.finishOnboarding(); },
     finishOnboarding() {
       S.onboarded = true; S.startSteps = startSteps(); S.startStep = 0; S.startPending = S.startSteps.length > 0;
       save(); go(S.startPending ? 'start' : 'home');
@@ -1410,7 +1414,8 @@
 
   // ---------- PWA ----------
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  // iPad с iPadOS 13+ представляется компьютером Mac — узнаём его по сенсорному экрану
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const isAndroid = /android/i.test(navigator.userAgent);
   let deferredPrompt = null;
   // Иконку на экран «Домой» предлагаем сразу после входа (решение 15.12.2026; раньше — после первой покупки).
