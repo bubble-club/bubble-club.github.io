@@ -19,6 +19,7 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const box = document.createElement('div');
   box.className = 'ny-fall'; box.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(box);
   let last = [];                                // где появились две предыдущие — новая не рядом с ними
   function flake(ago) {
     const size = rnd(13, 24), sec = 27 - (size - 13) + rnd(-2, 2);      // крупные ближе — падают быстрее
@@ -35,6 +36,5 @@
   function seed() { box.textContent = ''; for (let ago = rnd(0, 3); ago < 29; ago += rnd(...PAUSE)) flake(ago); }
   (function next() { setTimeout(() => { if (!document.hidden) flake(0); next(); }, rnd(...PAUSE) * 1000); })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) seed(); });
-  // скрипт стоит в <head>, чтобы заставка сразу была тёмно-зелёной, — страницы ещё нет, снег добавляем позже
-  document.addEventListener('DOMContentLoaded', () => { document.body.appendChild(box); seed(); });
+  seed();
 })();
