@@ -54,6 +54,14 @@ window.Glass = (function () {
     return 'M' + p.join('L') + `A${r} ${r} 0 0 1 ${w - r} ${dy + h}H${r}A${r} ${r} 0 0 1 0 ${dy + r}Z`;
   }
 
+  // Лёгкий щелчок пальцу, когда капля под ним переходит на соседнюю вкладку. Android — короткая вибрация, внутри Telegram — его отклик
+  // (там работает и на iPhone). Safari на iPhone сайтам вибрацию не даёт: с iOS 26.5 Apple закрыла и обходной путь
+  function tick() {
+    const tg = window.Telegram && Telegram.WebApp;
+    if (tg && tg.initData && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    else if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(10);
+  }
+
   // ---------- Меню ----------
   // Капля и выпуклость едут на пружине: быстрые нажатия подряд не сбивают движение, оно просто меняет цель
   function bar(nav, pick) {
@@ -83,12 +91,13 @@ window.Glass = (function () {
     function move(i, at) { to = i; if (at || still) { x = i; vx = k = vk = 0; draw(); return; } if (Math.abs(i - x) > .02) till = performance.now() + 420; go(); }
 
     // Палец ведёт каплю по меню; отпустили — открывается вкладка под ней
-    let x0 = 0, from = 0, down = false, moved = false;
-    nav.addEventListener('pointerdown', e => { down = true; moved = false; x0 = e.clientX; });
+    let x0 = 0, from = 0, at = 0, down = false, moved = false;
+    nav.addEventListener('pointerdown', e => { down = true; moved = false; x0 = e.clientX; at = +nav.style.getPropertyValue('--t'); });
     nav.addEventListener('pointermove', e => {
       if (!down) return; const cell = (w - 8) / n, dx = e.clientX - x0;
       if (!moved) { if (Math.abs(dx) < 8) return; moved = held = true; nav.setPointerCapture(e.pointerId); nav.classList.add('drag'); from = (x0 - nav.getBoundingClientRect().left - 4) / cell - .5; }
       to = Math.min(Math.max(from + dx / cell, 0), n - 1); tabs.forEach((b, i) => b.classList.toggle('on', i === Math.round(to)));
+      if (Math.abs(to - at) > .6) { at = Math.round(to); tick(); }   // с запасом за границу, иначе на стыке вкладок дребезжит
       if (still) { x = to; draw(); } else go();
     });
     const end = ok => () => {
