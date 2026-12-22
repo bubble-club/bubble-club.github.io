@@ -730,7 +730,7 @@
     <div class="pad">
       <div class="card next tappable" onclick="A.go('edit')">
         <div class="chest pet-box"><img src="${petSrc(cur())}" alt=""></div>
-        <div><b>${esc(u.name || 'Гость клуба')}</b><p>${phoneMask(u.phone)}${u.telegram ? ' · Telegram привязан' : ''}</p></div><div class="go">${ic('right')}</div></div>
+        <div><b>${esc(u.name || 'Гость клуба')}</b><p>${phoneMask(u.phone)}${u.telegram ? '<br>Telegram привязан' : ''}</p></div><div class="go">${ic('right')}</div></div>
       <div class="card list" style="margin-top:12px">
         ${row(ic('gift'), 'Мои подарки', "A.go('gifts')", unreadGifts() ? `<span class="badge">${unreadGifts()}</span>` : '')}
         ${row(ic('heart'), 'Избранные напитки', 'A.openFavs()', `<span class="muted small num">${S.favs.length}</span>`)}

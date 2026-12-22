@@ -12,6 +12,9 @@ html:not(:has(.doc)) { touch-action: pan-x pan-y; }
 img { pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 img, button, .tappable, .hero, .lv, .top { -webkit-user-select: none; user-select: none; }
 
+/* профиль: значок уровня сам по себе, без плитки под ним */
+.next .pet-box { flex: 0 0 72px; width: 72px; height: 72px; padding: 0; margin: -4px 0 -4px -4px; background: none !important; border-radius: 0; }
+
 /* фото напитков: один фон (--photo, он же вписан в сами файлы img/menu) и тонкий контур */
 :root { --photo: #F3F2F1; }
 .ph:has(img), .item-ph:has(img) { background: var(--photo) !important; }
