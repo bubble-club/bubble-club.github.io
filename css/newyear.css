@@ -42,7 +42,7 @@ html.ny, html.ny body { background: #DDE8E6; }
 .ny-fall { position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 430px; transform: translateX(-50%);
   overflow: hidden; pointer-events: none; z-index: 3; }
 .ny-fall i { position: absolute; top: -24px; height: calc(100% + 48px); animation: ny-fall var(--d) linear infinite; will-change: transform; }
-.ny-fall b { display: block; opacity: .7; background: url(../img/ny/flake.svg) center / contain no-repeat; animation: ny-sway 7s ease-in-out infinite alternate; }
+.ny-fall b { display: block; opacity: .9; background: url(../img/ny/flake.svg) center / contain no-repeat; animation: ny-sway 7s ease-in-out infinite alternate; }
 @keyframes ny-fall { to { transform: translateY(100%); } }
 @keyframes ny-sway { from { transform: translateX(-10px) rotate(0); } to { transform: translateX(10px) rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { .ny-fall { display: none; } }

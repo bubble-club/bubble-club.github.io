@@ -9,7 +9,7 @@
   document.querySelector('meta[name="theme-color"]').content = '#123F38';
   if (new URLSearchParams(location.search).get("snow") === "1") document.documentElement.classList.add("ny-move");
   // Редкие снежинки по всему экрану: [слева %, размер px, падает с, уже прошло с]. Меньше строк — меньше снега
-  const FLAKES = [[7, 14, 17, 3], [24, 10, 21, 14], [41, 16, 19, 9], [58, 11, 23, 20], [74, 15, 18, 6], [90, 12, 20, 12]];
+  const FLAKES = [[6, 20, 17, 3], [23, 15, 21, 14], [40, 23, 19, 9], [57, 16, 23, 20], [73, 21, 18, 6], [89, 17, 20, 12]];
   const box = document.createElement('div');
   box.className = 'ny-fall'; box.setAttribute('aria-hidden', 'true');
   box.innerHTML = FLAKES.map(([x, size, sec, ago]) =>
