@@ -30,7 +30,7 @@ window.Motion = (function () {
     setTimeout(fn, Math.max(0, 1800 - performance.now()));
   }
 
-  // ---------- Баланс и дорожка до следующего уровня: число и жемчужина идут вместе ----------
+  // ---------- Баланс и дорожка до следующего уровня растут вместе ----------
   // Экран может пересобраться посреди движения (пришли данные с сервера) — продолжаем с того места, где были
   const shown = { n: null, p: 0 }; let run = 0;
   function balance(n, p, fmt, start) {             // start — открыли приложение или новый уровень: дорожка растёт с начала
@@ -159,7 +159,6 @@ window.Motion = (function () {
   function path() {
     rise(all('.lv'), { step: 60, y: 20 });
     play(document.querySelector('.lv .fill i'), [{ transform: 'translateX(-100%)' }, {}], { duration: 800, delay: 260 });
-    play(document.querySelector('.lv .run'), [{ transform: 'translateX(0)' }, {}], { duration: 800, delay: 260 });
   }
   // Капля в нижнем меню: вытягивается в сторону движения и собирается на месте
   const drop = (el, a, b) => { const far = Math.min(Math.abs(b - a), 3);

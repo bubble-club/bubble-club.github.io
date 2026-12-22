@@ -1,5 +1,5 @@
 /* Приложение клиента: доработка поверх app.css (касса и админка этот файл не подключают). Движение — js/motion.js.
-   Сквозная деталь — жемчужина тапиоки: метка на пути к уровню и счёт в челленджах. */
+   Жемчужины тапиоки считают визиты в челленджах. */
 :root { --pearl: radial-gradient(circle at 34% 28%, #93695A 0, #3B2119 44%, #1B0E0A 100%); }
 #view { animation: none; }
 
@@ -21,11 +21,8 @@
 .hero.lvl-card .bal small { font-size: 20px; font-weight: 500; opacity: 1; }
 .hero.lvl-card .cap { opacity: 1; margin-top: 8px; font-size: 13px; }
 .gain { position: absolute; left: 0; top: -36px; background: #fff; color: var(--ht); font-size: 17px; font-weight: 600; letter-spacing: 0; line-height: 28px; padding: 0 12px; border-radius: 14px; text-shadow: none; }
-.track { position: relative; height: 8px; margin: 28px 12px 0; }
-.track::before, .track .fill { content: ""; position: absolute; inset: 0 -12px; border-radius: 4px; background: rgba(255, 255, 255, .26); overflow: hidden; }
-.track .fill i { position: absolute; inset: 0; border-radius: 4px; background: #fff; transform: translateX(calc((var(--p) - 1) * 100%)); }
-.track .run { position: absolute; inset: 0; transform: translateX(calc(var(--p) * 100%)); }
-.track .run b { position: absolute; left: -12px; top: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--pearl); box-shadow: 0 2px 5px rgba(0, 0, 0, .35); }
+.track { position: relative; height: 8px; margin-top: 24px; border-radius: 4px; background: rgba(255, 255, 255, .26); overflow: hidden; }
+.track .fill, .track .fill i { position: absolute; inset: 0; } .track .fill i { border-radius: 4px; background: #fff; transform: translateX(calc((max(var(--p), .03) - 1) * 100%)); }
 .trow { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; margin-top: 16px; }
 .hero.lvl-card .qrbtn { margin-top: 20px; font-weight: 600; background: #fff; border-radius: 16px; }
 
