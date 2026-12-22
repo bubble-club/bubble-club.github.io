@@ -2,21 +2,39 @@
 // Проверить обычный вид: добавить к адресу ?theme=off. У кого в телефоне/Windows анимации выключены, снег не падает;
 // посмотреть его на таком устройстве: ?snow=1
 (function () {
-  const now = new Date(), off = new URLSearchParams(location.search).get('theme') === 'off';
-  if (off || window.CLUB_THEME !== 'newyear' || now >= new Date(2027, 0, 15)) return;
-  document.documentElement.classList.add('ny');
-  if (now >= new Date(2027, 0, 1)) document.documentElement.classList.add('ny-after');
+  const now = new Date(), query = new URLSearchParams(location.search), root = document.documentElement;
+  if (query.get('theme') === 'off' || window.CLUB_THEME !== 'newyear' || now >= new Date(2027, 0, 15)) return;
+  root.classList.add('ny');
+  if (now >= new Date(2027, 0, 1)) root.classList.add('ny-after');
   document.querySelector('meta[name="theme-color"]').content = '#123F38';
-  if (new URLSearchParams(location.search).get("snow") === "1") document.documentElement.classList.add("ny-move");
-  // Редкие снежинки по всему экрану: [слева %, размер px, падает с, уже прошло с]. Меньше строк — меньше снега
-  const FLAKES = [[6, 20, 17, 3], [23, 15, 21, 14], [40, 23, 19, 9], [57, 16, 23, 20], [73, 21, 18, 6], [89, 17, 20, 12]];
-  const box = document.createElement('div');
-  box.className = 'ny-fall'; box.setAttribute('aria-hidden', 'true');
-  box.innerHTML = FLAKES.map(([x, size, sec, ago]) =>
-    `<i style="left:${x}%;--d:${sec}s;animation-delay:-${ago}s"><b style="width:${size}px;height:${size}px"></b></i>`).join('');
-  document.body.appendChild(box);
   // внутри Telegram верхнюю полосу красит app.js — перекрашиваем после него
   window.addEventListener('load', () => {
     try { const t = window.Telegram.WebApp; if (t.initData) { t.setHeaderColor('#123F38'); t.setBackgroundColor('#EEF3F2'); } } catch (e) {}
   });
+
+  // ---------- Снежинки: появляются по одной через случайную паузу ----------
+  const PAUSE = [1.5, 6];                       // секунд между снежинками; больше — снега меньше (сейчас на экране около 5)
+  if (query.get('snow') === '1') root.classList.add('ny-move');
+  else if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const box = document.createElement('div');
+  box.className = 'ny-fall'; box.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(box);
+  let last = [];                                // где появились две предыдущие — новая не рядом с ними
+  function flake(ago) {
+    const size = rnd(13, 24), sec = 27 - (size - 13) + rnd(-2, 2);      // крупные ближе — падают быстрее
+    if (ago >= sec) return;
+    let x; do x = rnd(3, 91); while (last.some(l => Math.abs(l - x) < 20));
+    last = [x, last[0]].filter(v => v != null);
+    const el = document.createElement('i');
+    el.style.cssText = `left:${x}%;--d:${sec}s;--w:${rnd(4, 9)}s;--s:${rnd(6, 16)}px;animation-delay:-${ago}s`;
+    el.innerHTML = `<b style="width:${size}px;height:${size}px;animation-delay:-${rnd(0, 9)}s"></b>`;
+    el.addEventListener('animationend', () => el.remove());
+    box.appendChild(el);
+  }
+  // при открытии снег уже идёт: расставляем снежинки так, будто они падали и раньше
+  function seed() { box.textContent = ''; for (let ago = rnd(0, 3); ago < 29; ago += rnd(...PAUSE)) flake(ago); }
+  (function next() { setTimeout(() => { if (!document.hidden) flake(0); next(); }, rnd(...PAUSE) * 1000); })();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) seed(); });
+  seed();
 })();
