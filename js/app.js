@@ -653,15 +653,16 @@
     <div class="top"><h1 class="ptitle">Уровни</h1></div>
     <div class="pad">
       <p class="muted small" style="margin:0 4px 16px">Открыто ${S.opened} из ${LEVELS.length}. Подарок — при открытии следующего уровня.${levelTerm() ? '<br>' + levelTerm() : ''}</p>
-      <div class="card path">${LEVELS.map((l, i) => {
-        const open = l.n <= S.opened, here = l.n === S.opened, next = LEVELS[i + 1];
-        return `<div class="ps ${open ? 'tappable' : 'lock'} ${l.n < S.opened ? 'done' : ''}" ${open ? `onclick="A.charCard(${l.n})"` : ''}>
-          ${next ? `<div class="rail" style="--f:${l.n < S.opened ? 1 : here ? levelPart().toFixed(3) : 0}"><b></b>${here ? '<em></em>' : ''}</div>` : ''}
-          <div class="pm"><img src="${petSrc(l)}" alt=""></div>
-          <div class="pt"><b class="nm">${esc(l.name)}</b><div class="fr">${l.from ? `от ${fmt(l.from)} ₸` : 'с первой покупки'}</div>
-            ${l.n > 1 ? `<div class="gf">${giftLine(l.gift)}</div>` : ''}
-            ${here && next ? `<div class="left">${chestReady() ? `${esc(next.name)} можно открыть` : `Ещё ${fmt(leftToNext())} ₸ до ${esc(next.name)}`}</div>` : ''}</div>
-          <strong>${l.cb}%</strong></div>`; }).join('')}</div>
+      <div class="lvs">${LEVELS.map((l, i) => {
+        const here = l.n === S.opened, done = l.n < S.opened, next = LEVELS[i + 1];
+        const gift = l.n > 1 ? `<div class="gf">${ic('gift')}<span>${l.gift.surprise ? 'Подарок-сюрприз в DearBox' : giftLine(l.gift)}</span></div>` : '';
+        return `<div class="lv ${here ? 'cur' : done ? 'done' : 'lock'} ${here || done ? 'tappable' : ''}" ${here ? `style="${heroBg(l)}"` : ''} ${here || done ? `onclick="A.charCard(${l.n})"` : ''}>
+          <img class="pm" src="${petSrc(l)}" alt="">
+          <div class="pt">${here ? '<div class="st">Ваш уровень</div>' : ''}<b class="nm">${esc(l.name)}${done ? ic('check') : here ? '' : ic('lock')}</b>
+            <div class="fr">${l.from ? `от ${fmt(l.from)} ₸<span> покупок</span>` : 'с первой покупки'}</div></div>
+          <div class="cb"><strong>${l.cb}%</strong><span>бонусами</span></div>${gift}
+          ${here && next ? `<div class="pr"><div class="track" style="--p:${levelPart().toFixed(3)}" aria-hidden="true"><div class="fill"><i></i></div><div class="run"><b></b></div></div>
+            <div class="trow"><span>${chestReady() ? `${esc(next.name)} уже можно открыть` : `Ещё ${fmt(leftToNext())} ₸ до ${esc(next.name)}`}</span></div></div>` : ''}</div>`; }).join('')}</div>
       <p class="muted small" style="margin:10px 4px">Уровень зависит от покупок в WeDrink и DearBox за последние 12 месяцев. Новый уровень держится год:
         ${LEVEL_TERM.renew_visits} ${pokupok(LEVEL_TERM.renew_visits)} за этот год — и он продлится ещё на год, иначе опустится на один уровень. Если покупку вернули, уровень пересчитывается.</p>
     </div>`;
@@ -1392,7 +1393,7 @@
   const TABS = [['home', 'home', 'Главная'], ['menu', 'menu', 'Меню'], ['collection', 'levels', 'Уровни'], ['history', 'history', 'История'], ['profile', 'profile', 'Профиль']];
   const PUBLIC = ['welcome', 'phone', 'otp', 'rules', 'terms', 'privacy', 'login'];
   const DOCS = ['rules', 'terms', 'privacy'];
-  let shownKey = '', trail = [], lastBal = null, plusN = 0, homeLevel = 0, homeOn = false, pathSeen = false;
+  let dropAt = null, shownKey = '', trail = [], lastBal = null, plusN = 0, homeLevel = 0, homeOn = false, pathSeen = false;
   // Бонусов стало больше, чем было на экране, — над балансом всплывает «+176»
   function plus() {
     if (S.balance > lastBal) { plusN = S.balance - lastBal; M.scene('plus', () => M.gain('+' + fmt(plusN))); }
@@ -1414,8 +1415,11 @@
       nav = document.createElement('nav'); nav.className = 'tabbar';
       nav.innerHTML = '<i class="mark"></i>' + TABS.map(([k, i, t]) => `<button data-k="${k}" onclick="A.go('${k}')"><img class="i" src="img/nav/${i}.png" alt="">${t}</button>`).join('');
       app.appendChild(nav); if (shownKey) M.tabs(nav);
+      if (window.Glass) { Glass.bend(nav); Glass.slide(nav, (i, from) => { dropAt = from; go(TABS[i < 0 ? +nav.style.getPropertyValue('--t') : i][0]); }); }
     }
-    nav.style.setProperty('--t', TABS.findIndex(t => t[0] === route));
+    const at = TABS.findIndex(t => t[0] === route), was = dropAt == null ? nav.style.getPropertyValue('--t') : dropAt; dropAt = null;
+    if (was !== '' && +was !== at) M.drop(nav.querySelector('.mark'), +was, at);
+    nav.style.setProperty('--t', at);
     nav.querySelectorAll('button').forEach(b => {
       const on = b.dataset.k === route; b.className = on ? 'on' : ''; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
       const d = b.querySelector('.navdot'), need = b.dataset.k === 'profile' && unreadMsgs();

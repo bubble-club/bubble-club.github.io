@@ -1,8 +1,10 @@
 /* Приложение клиента: доработка поверх app.css (касса и админка этот файл не подключают). Движение — js/motion.js.
-   Сквозная деталь — жемчужина тапиоки: метка на пути к уровню, счёт в челленджах, точка у открытой вкладки. */
+   Сквозная деталь — жемчужина тапиоки: метка на пути к уровню и счёт в челленджах. */
 :root { --pearl: radial-gradient(circle at 34% 28%, #93695A 0, #3B2119 44%, #1B0E0A 100%); }
 #view { animation: none; }
 
+/* пальцем вбок — карточка наклоняется, вверх-вниз — страница листается как обычно */
+.lvl-card { touch-action: pan-y; }
 /* карточка уровня: цвета те же, свет — за медалью, а не под белым текстом, чтобы он читался */
 .hero.lvl-card { padding: 20px; margin-top: 4px;
   background: radial-gradient(75% 62% at 84% 14%, var(--hl) 0%, transparent 100%), linear-gradient(200deg, color-mix(in srgb, var(--hl) 16%, var(--hd)) 0%, var(--hd) 62%); background-color: var(--hd); }
@@ -51,28 +53,38 @@ h2 { margin-top: 32px; }
 .item-ph img, .fly img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .fly { position: fixed; z-index: 20; pointer-events: none; border-radius: 16px; overflow: hidden; }
 
-/* уровни: один путь вместо плиток и таблицы */
-.ps { position: relative; display: grid; grid-template-columns: 72px 1fr auto; column-gap: 12px; padding: 12px 4px 20px; }
-.ps .pm { position: relative; z-index: 1; width: 72px; height: 72px; border-radius: 50%; background: var(--card); display: grid; place-items: center; } .ps .pm img { width: 64px; height: 64px; object-fit: contain; display: block; }
-.ps.lock .pm img { opacity: .5; filter: saturate(.6); }
-.ps .pt { padding-top: 12px; } .ps b.nm { font-size: 17px; font-weight: 600; } .ps .fr { font-size: 14px; color: var(--ink-2); margin-top: 2px; } .ps .gf { font-size: 14px; color: var(--ink-2); margin-top: 8px; line-height: 1.4; }
-.ps strong { padding-top: 12px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; } .ps.lock strong, .ps.lock .nm { color: var(--ink-2); }
-.ps .rail { position: absolute; left: 38px; top: 48px; width: 4px; height: 100%; border-radius: 2px; background: var(--line); }
-.ps .rail b { position: absolute; inset: 0; border-radius: 2px; background: #3B2119; transform: scaleY(var(--f)); transform-origin: top; }
-.ps .rail em { position: absolute; inset: 0; transform: translateY(calc(var(--f) * 100%)); } .ps .rail em::after { content: ""; position: absolute; left: -8px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--pearl); box-shadow: 0 2px 4px rgba(0, 0, 0, .25); }
-.ps .left { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 500; color: var(--ink); }
+/* уровни: каждый — отдельная карточка; карточка гостя в цвет его уровня, с дорожкой до следующего */
+.lvs { display: grid; gap: 12px; }
+.lv { display: grid; grid-template-columns: 64px 1fr auto; column-gap: 12px; align-items: center; padding: 12px 16px 12px 12px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+.lv .pm { width: 64px; height: 64px; object-fit: contain; display: block; grid-row: span 2; } .lv:first-child .pm { grid-row: auto; }
+.lv .nm { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; line-height: 1.3; } .lv .nm .ico { width: 16px; height: 16px; color: var(--ink-2); } .lv.done .nm .ico { color: var(--ok); stroke-width: 2.5; }
+.lv .fr { font-size: 14px; color: var(--ink-2); } .lv .gf { display: flex; gap: 6px; font-size: 14px; line-height: 1.35; color: var(--ink-2); margin-top: 4px; grid-column: 2 / -1; } .lv .gf .ico { width: 16px; height: 16px; margin-top: 1px; }
+.lv .cb { text-align: right; align-self: start; padding-top: 4px; } .lv .cb strong { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; } .lv .cb span { font-size: 12px; color: var(--ink-2); }
+.lv.cur { padding: 16px; border: 0; color: #fff; background: radial-gradient(60% 90% at 4% 0%, var(--hl) 0%, transparent 100%), var(--hd); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28), 0 12px 24px -12px rgba(0, 0, 0, .4); }
+.lv.cur .pm { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .3)); } .lv.cur .nm { font-size: 22px; } .lv.cur .st { font-size: 13px; font-weight: 500; } .lv.cur .cb strong { font-size: 26px; }
+.lv.cur .fr, .lv.cur .gf, .lv.cur .cb span { color: #fff; } .lv .pr { grid-column: 1 / -1; } .lv .pr .track { margin-top: 20px; }
 
 /* история по месяцам */
 .list .mon { font-size: 13px; font-weight: 500; color: var(--ink-2); padding: 16px 0 4px; }
 
-/* нижнее меню не пересобирается: жемчужина переезжает к открытой вкладке */
-nav.tabbar .mark { position: absolute; left: 4px; right: 4px; top: -4px; height: 8px; pointer-events: none; transform: translateX(calc(var(--t) * 20%)); transition: transform .38s var(--ease); }
-nav.tabbar .mark::after { content: ""; position: absolute; left: calc(10% - 4px); top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--pearl); }
-nav.tabbar .i { transition: opacity .2s var(--ease), transform .28s var(--ease); } nav.tabbar button.on .i { transform: translateY(-1px) scale(1.08); } nav.tabbar button:active .i { transform: scale(.92); }
+/* нижнее меню — плашка из стекла, под открытой вкладкой капля. Преломление у края добавляет js/glass.js (Chrome, Android) */
+.app.with-nav { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+nav.tabbar { bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 406px; height: 64px; padding: 4px; border: 0; border-radius: 32px; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(rgba(255, 255, 255, .66), rgba(255, 255, 255, .5)); -webkit-backdrop-filter: blur(14px) saturate(1.8); backdrop-filter: blur(14px) saturate(1.8);
+  box-shadow: 0 0 0 .5px rgba(18, 40, 36, .14), 0 10px 28px -6px rgba(18, 40, 36, .28), inset 0 -8px 14px -10px rgba(18, 40, 36, .22), inset 0 6px 10px -8px #fff; }
+nav.tabbar::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(165deg, #fff 8%, rgba(255, 255, 255, .25) 36%, rgba(255, 255, 255, .1) 62%, rgba(255, 255, 255, .85) 94%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+nav.tabbar .mark { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5); border-radius: 28px; pointer-events: none; transform: translateX(calc(var(--t) * 100%)); transition: transform .38s var(--ease);
+  background: linear-gradient(rgba(18, 40, 36, .1), rgba(18, 40, 36, .05)); box-shadow: inset 0 1px 1px rgba(18, 40, 36, .1), inset 0 -1px 1px rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(18, 40, 36, .08); }
+nav.tabbar.drag .mark { transition: none; background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .3)); box-shadow: 0 4px 14px rgba(18, 40, 36, .2), inset 0 1px 1px #fff, inset 0 0 0 .5px rgba(18, 40, 36, .12); }
+nav.tabbar button { position: relative; justify-content: center; gap: 2px; padding: 0; color: #453F37; touch-action: none; } nav.tabbar button.on { color: var(--ink); font-weight: 600; }
+nav.tabbar .i { opacity: .7; transition: opacity .2s var(--ease), transform .28s var(--ease); -webkit-user-drag: none; } nav.tabbar button:active .i { transform: scale(.92); }
+@media (prefers-reduced-transparency: reduce) { nav.tabbar { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* шторки: за верхний край можно потянуть вниз */
 .grab { width: auto; height: 32px; margin: -12px -24px 0; background: none; border-radius: 0; touch-action: none; cursor: grab; display: grid; place-items: center; } .grab::after { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
 .modal.bye { pointer-events: none; }
 .pearls { position: absolute !important; inset: 0; overflow: hidden; pointer-events: none; z-index: 0 !important; } .pearls i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c) 55%, #fff) 0, var(--c) 55%); }
 @media (max-width: 350px) { .hero.lvl-card .bal { font-size: 48px; } .hero.lvl-card .bal.d5 { font-size: 44px; } .hero.lvl-card .bal.d6 { font-size: 38px; } .hero.lvl-card .bal small { font-size: 17px; } .trow { font-size: 13px; }
-  .ps { grid-template-columns: 60px 1fr auto; } .ps .pm { width: 60px; height: 60px; } .ps .pm img { width: 54px; height: 54px; } .ps .pt, .ps strong { padding-top: 8px; } .ps .rail { left: 32px; top: 40px; } }
+  .lv { grid-template-columns: 52px 1fr auto; padding-right: 12px; } .lv .pm { width: 52px; height: 52px; } .lv .fr span { display: none; } }

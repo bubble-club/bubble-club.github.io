@@ -153,13 +153,17 @@ window.Motion = (function () {
   // Бегунок переключателя едет со старого места на новое (экран при этом собирается заново)
   const slide = (el, was, i) => play(el, [{ transform: `translateX(${was * 100}%)` }, { transform: `translateX(${i * 100}%)` }], { duration: 300 });
   const shift = (el, dir) => play(el, [{ opacity: 0, transform: `translateX(${dir * 32}px)` }, { opacity: 1, transform: 'none' }], { duration: 320 });
-  const tabs = nav => play(nav, [{ transform: 'translate(-50%, 100%)' }, { transform: 'translate(-50%, 0)' }], { duration: 320 });
+  const tabs = nav => play(nav, [{ transform: 'translate(-50%, 160%)' }, { transform: 'translate(-50%, 0)' }], { duration: 320 });
   const heart = el => play(el, [{ transform: 'scale(.6)' }, { transform: 'scale(1.25)', offset: .5 }, { transform: 'none' }], { duration: 320 });
-  // Дорожка уровней: линия дорастает до текущего места, медали встают по очереди
+  // Уровни: карточки встают по очереди, дорожка в карточке гостя дорастает до его места
   function path() {
-    rise(all('.ps'), { step: 70, y: 20 });
-    all('.ps .rail b').forEach((el, i) => play(el, [{ transform: 'scaleY(0)' }, {}], { duration: 420, delay: 200 + i * 260 }));
-    const p = document.querySelector('.ps .rail em'); play(p, [{ opacity: 0, transform: 'translateY(0)' }, {}], { duration: 520, delay: 200 + all('.ps.done').length * 260 });
+    rise(all('.lv'), { step: 60, y: 20 });
+    play(document.querySelector('.lv .fill i'), [{ transform: 'translateX(-100%)' }, {}], { duration: 800, delay: 260 });
+    play(document.querySelector('.lv .run'), [{ transform: 'translateX(0)' }, {}], { duration: 800, delay: 260 });
   }
-  return { on, screen, scene, again, shift, tabs, afterSplash, balance, gain, home, leave, drag, flyPhoto, qr, levelUp, slide, heart, path };
+  // Капля в нижнем меню: вытягивается в сторону движения и собирается на месте
+  const drop = (el, a, b) => { const far = Math.min(Math.abs(b - a), 3);
+    play(el, [{ transform: `translateX(${a * 100}%) scale(1, 1)` }, { transform: `translateX(${(a + (b - a) * .62) * 100}%) scale(${1.12 + far * .1}, .84)`, offset: .38 },
+      { transform: `translateX(${b * 100}%) scale(.94, 1.05)`, offset: .74 }, { transform: `translateX(${b * 100}%) scale(1, 1)` }], { duration: 460 }); };
+  return { on, screen, scene, again, shift, tabs, afterSplash, balance, gain, home, leave, drag, flyPhoto, qr, levelUp, slide, heart, path, drop };
 })();
