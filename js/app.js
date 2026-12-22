@@ -122,6 +122,10 @@
     await sync();
     if (S.profileDone) S.onboarded = true;     // старый клиент на новом телефоне — без повторного знакомства
     save(); go(S.profileDone ? 'home' : 'setup');
+    // Уведомления на этом телефоне были включены до выхода — включаем для того, кто вошёл (выключить можно в профиле)
+    if (S.profileDone && store.get('club:push') && pushSupported() && Notification.permission === 'granted') {
+      enablePush().then(() => { store.set('club:push', ''); S.notif.push = true; save(); }).catch(() => {});
+    }
   }
 
   function applyConfig(c) {
@@ -180,6 +184,15 @@
   async function disablePush() {
     const sub = await pushSubscription();
     if (sub) { await api('/me/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+  }
+
+  // Выход из аккаунта token: сервер закрывает вход и забывает push этого телефона, браузер отписывается — иначе личные
+  // уведомления приходили бы и после выхода. Запрос — мимо api(): к этому времени session уже может быть другой
+  async function leave(token) {
+    const sub = await pushSubscription().catch(() => null);
+    if (sub) { store.set('club:push', '1'); await sub.unsubscribe().catch(() => {}); }   // вернётся на этот телефон — включим снова
+    await fetch(API_BASE + '/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ endpoint: sub ? sub.endpoint : '' }) }).catch(() => {});
   }
 
   // Картинки: загруженные владельцем (/media/… на сервере клуба), иначе значок уровня img/levels/1..5.webp
@@ -983,16 +996,40 @@
       try { const r = await api('/auth/wa/verify', { method: 'POST', body: { token: A._wa, code } }); closeModal(); await afterLogin(r.session); }
       catch (e) { const er = $('#waErr'); if (er) er.textContent = e.message; el.disabled = false; el.value = ''; el.focus(); }
     },
-    // Ссылка входа из ответа бота WhatsApp: #/login/<токен>
+    // Ссылка входа #/login/<токен> (из ответа бота WhatsApp или из Telegram). Ссылку мог прислать кто угодно, поэтому
+    // сначала показываем, чей это аккаунт: раньше чужая ссылка молча переключала гостя, и его бонусы шли другому
     async linkLogin(token) {
       if (A._linkBusy) return; A._linkBusy = true;
-      history.replaceState(null, '', location.pathname + location.search + '#/welcome');   // ссылка одноразовая — убираем из адреса
+      history.replaceState(null, '', location.pathname + location.search + '#/welcome');   // убираем ссылку из адреса
       try {
-        const r = await api('/auth/link', { method: 'POST', body: { token: decodeURIComponent(token) } }); await afterLogin(r.session);
-        if (/[?&]install=1/.test(location.search)) { history.replaceState(null, '', location.pathname + '#/install'); render(); }
+        A._link = decodeURIComponent(token);
+        const { phone } = await api('/auth/link', { method: 'POST', body: { token: A._link, check: true } });
+        if (session && !S.user) await sync().catch(() => {});               // вход есть, а данные ещё не загружены
+        const mine = S.user && phoneMask(S.user.phone);
+        if (mine === phone) { A.linkDone(); return; }                       // уже в этом аккаунте — входить незачем
+        modal(`<div style="text-align:center"><div class="sheet-ic">${ic('users')}</div><h3>${mine ? 'Сменить аккаунт?' : 'Войти в клуб?'}</h3>
+          <p>${mine ? `Сейчас вы в аккаунте <b style="white-space:nowrap">${esc(mine)}</b>. Ссылка откроет другой: <b style="white-space:nowrap">${esc(phone)}</b>.`
+            : `Ссылка откроет аккаунт <b style="white-space:nowrap">${esc(phone)}</b>.`}</p>
+          <p>Если это не ваш номер, не входите: бонусы за ваши покупки получит другой человек.</p>
+          ${mine ? `<button class="btn main" style="margin-top:18px" onclick="A.close()">Остаться в своём</button>
+            <button class="btn ghost" style="margin-top:8px" onclick="A.linkGo(this)">Сменить аккаунт</button>`
+          : `<button class="btn main" style="margin-top:18px" onclick="A.linkGo(this)">Это мой номер — войти</button>
+            <button class="btn ghost" style="margin-top:8px" onclick="A.close()">Не входить</button>`}</div>`);
       }
       catch (e) { toast(e.message); }
       finally { A._linkBusy = false; }
+    },
+    async linkGo(btn) {
+      btn.disabled = true;
+      try {
+        const old = session, r = await api('/auth/link', { method: 'POST', body: { token: A._link } });
+        if (old) await leave(old);
+        closeModal(); await afterLogin(r.session); A.linkDone();
+      } catch (e) { closeModal(); toast(e.message); }
+    },
+    // Из Telegram открывали, чтобы добавить значок на экран «Домой»
+    linkDone() {
+      if (/[?&]install=1/.test(location.search)) { history.replaceState(null, '', location.pathname + '#/install'); render(); }
     },
     // Вход через бота клуба: открываем Telegram, ждём, пока клиент поделится номером
     async tgLive() {
@@ -1259,7 +1296,7 @@
     reset() { if (!confirm('Сбросить все данные прототипа на этом телефоне?')) return; S = fresh(); save(); slide = 0; go('welcome'); },
     logout() {
       if (!confirm('Выйти из клуба на этом телефоне?')) return;
-      if (LIVE && session) api('/auth/logout', { method: 'POST' }).catch(() => {});
+      if (LIVE && session) leave(session);
       session = ''; store.set('club:session', ''); S = fresh(); save(); slide = 0; go('welcome');
     },
     saveEdit() {
