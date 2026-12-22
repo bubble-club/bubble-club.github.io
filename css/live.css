@@ -2,6 +2,15 @@
    Стаканчик на полоске показывает место гостя на пути к уровню, тапиока (img/pearl.svg) считает визиты в челленджах. */
 #view { animation: none; }
 
+/* картинки — часть экрана: долгое нажатие не предлагает «сохранить», мышью их не вытащить; нажатие получает то, на чём картинка лежит */
+img { pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+img, button, .tappable, .hero, .lv, .top { -webkit-user-select: none; user-select: none; }
+
+/* фото напитков: один фон (--photo, он же вписан в сами файлы img/menu) и тонкий контур */
+:root { --photo: #F3F2F1; }
+.ph:has(img), .item-ph:has(img) { background: var(--photo) !important; }
+.nw .ph::after, .tile .ph::after, .item-ph::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(31, 27, 22, .12); pointer-events: none; }
+
 /* Safari на iPhone (iOS 26) красит полосу с часами в background-color закреплённого у верхнего края блока (шире 90% экрана, выше 10px).
    Полоска невидима (рисовать фон негде: content-box нулевой), нужна только ради цвета. Под нижним краем ничего закреплённого быть не должно. */
 .barcolor { display: none; position: fixed; top: 0; left: 0; right: 0; height: 0; padding-top: 16px; background-color: #0A736C; background-clip: content-box; pointer-events: none; z-index: 5; }
@@ -43,7 +52,7 @@
 /* напитки на главной */
 h2 { margin-top: 32px; }
 .nws { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scroll-padding: 16px; scroll-snap-type: x proximity; scrollbar-width: none; } .nws::-webkit-scrollbar { display: none; }
-.nw { flex: 0 0 140px; scroll-snap-align: start; } .nw .ph { height: 160px; border-radius: 16px; background: #F1ECEC !important; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 56px; }
+.nw { flex: 0 0 140px; scroll-snap-align: start; } .nw .ph { height: 160px; border-radius: 16px; background: var(--photo); position: relative; overflow: hidden; display: grid; place-items: center; font-size: 56px; }
 .nw .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .nw .n { font-size: 14px; font-weight: 500; line-height: 1.3; margin: 8px 4px 0; } .nw .p { font-size: 14px; color: var(--ink-2); margin: 4px 4px 0; font-variant-numeric: tabular-nums; }
 
@@ -54,11 +63,11 @@ h2 { margin-top: 32px; }
 /* меню */
 .tabs { position: relative; } .tabs .thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: var(--r-sm); background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .tabs button { position: relative; } .tabs button.on { background: none; box-shadow: none; }
-.tile { padding: 0 0 12px; overflow: hidden; } .tile .ph { border-radius: 0; } .tile .ph:has(img) { background: #F1ECEC !important; } .tile .n { margin: 12px 12px 0; } .tile .s, .tile .p { margin-left: 12px; margin-right: 12px; }
-.tile .fav { top: 4px; right: 4px; width: 44px; height: 44px; background: none; color: var(--ink-2); }
+.tile { padding: 8px 8px 12px; } .tile .ph { border-radius: 14px; } .tile .n { margin: 12px 4px 0; } .tile .s, .tile .p { margin-left: 4px; margin-right: 4px; }
+.tile .fav { top: 0; right: 0; width: 44px; height: 44px; background: radial-gradient(circle, rgba(255, 255, 255, .88) 14.5px, transparent 15px); color: var(--ink-2); } .tile .fav .ico { width: 16px; height: 16px; }
 .cat { font-size: 17px; font-weight: 600; color: var(--ink); margin: 28px 4px 12px; }
 .sheet:has(> .item-ph) > .close { top: 32px; right: 28px; }
-.item-ph { height: 260px; margin: -8px -8px 0; border-radius: 16px; background: #F1ECEC; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 96px; }
+.item-ph { height: 260px; margin: -8px -8px 0; border-radius: 16px; background: var(--photo); position: relative; overflow: hidden; display: grid; place-items: center; font-size: 96px; }
 .item-ph img, .fly img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .fly { position: fixed; z-index: 20; pointer-events: none; border-radius: 16px; overflow: hidden; }
 
