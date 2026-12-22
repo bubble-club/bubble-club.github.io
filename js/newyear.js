@@ -7,10 +7,7 @@
   root.classList.add('ny');
   if (now >= new Date(2027, 0, 1)) root.classList.add('ny-after');
   document.querySelector('meta[name="theme-color"]').content = '#123F38';
-  // внутри Telegram верхнюю полосу красит app.js — перекрашиваем после него
-  window.addEventListener('load', () => {
-    try { const t = window.Telegram.WebApp; if (t.initData) { t.setHeaderColor('#123F38'); t.setBackgroundColor('#EEF3F2'); } } catch (e) {}
-  });
+  // внутри Telegram верхнюю полосу красит app.js (он видит класс ny)
 
   // ---------- Снежинки: появляются по одной через случайную паузу ----------
   const PAUSE = [1.5, 6];                       // секунд между снежинками; больше — снега меньше (сейчас на экране около 5)

@@ -1,7 +1,7 @@
 /* Касса клуба: найти клиента по QR или телефону → начислить/списать по чеку, выдать подарок, сделать возврат. */
 (function () {
   'use strict';
-  const { api, fmt, esc, when, toast, modal, close, store } = Staff;
+  const { api, fmt, esc, when, toast, modal, close, store, pl, bonusov } = Staff;
   const $ = s => document.querySelector(s);
   const app = $('#app');
   let brand = store.get('club:brand') || 'wd';
@@ -173,7 +173,7 @@
       modal(`<div style="text-align:center"><h3>Вступить в Bubble Club</h3>
         <p>Поверните экран к гостю — пусть наведёт камеру телефона.</p>
         <div style="background:#fff;padding:12px;margin:14px auto 0;max-width:320px">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
-        ${CFG.welcome_bonus ? `<p>После вступления гостю — <b>${fmt(CFG.welcome_bonus)} приветственных бонусов</b>${CFG.welcome_mode === 'register' ? ' (тратятся в DearBox)' : ''}.</p>` : ''}
+        ${CFG.welcome_bonus ? `<p>После вступления гостю — <b>${fmt(CFG.welcome_bonus)} ${pl(CFG.welcome_bonus, 'приветственный бонус', 'приветственных бонуса', 'приветственных бонусов')}</b>${CFG.welcome_mode === 'register' ? ' (тратятся в DearBox)' : ''}.</p>` : ''}
         <p class="muted small">Когда гость вступит — отсканируйте QR из его приложения, и бонусы начислятся уже за эту покупку.</p>
         <button class="btn main" style="margin-top:14px" onclick="Staff.close()">Готово</button></div>`);
     },
@@ -182,10 +182,10 @@
       if (!total) { pv.textContent = 'Введите сумму чека'; return; }
       if (bonus > total) { pv.textContent = '⚠️ Бонусов больше, чем сумма чека'; return; }
       if (bonus > spend()) { pv.textContent = spend() < client.balance
-        ? `⚠️ Здесь можно потратить ${fmt(spend())} бонусов: приветственные — только в DearBox` : `⚠️ На балансе только ${fmt(client.balance)} бонусов`; return; }
+        ? `⚠️ Здесь можно потратить ${fmt(spend())} ${bonusov(spend())}: приветственные — только в DearBox` : `⚠️ На балансе только ${fmt(client.balance)} ${bonusov(client.balance)}`; return; }
       if (bonus > bonusCap(total)) { pv.textContent = `⚠️ Бонусами — не больше ${pct()}% чека: до ${fmt(bonusCap(total))}`; return; }
       const money = total - bonus;
-      pv.innerHTML = `К оплате деньгами: <b>${fmt(money)} ₸</b><br>Начислится ≈ <b>${fmt(Math.floor(money * client.cashback / 100))}</b> бонусов (${client.cashback}%)`;
+      pv.innerHTML = `К оплате деньгами: <b>${fmt(money)} ₸</b><br>Начислится ≈ <b>${fmt(Math.floor(money * client.cashback / 100))}</b> ${bonusov(Math.floor(money * client.cashback / 100))} (${client.cashback}%)`;
     },
     maxBonus() { $('#bonus').value = Math.max(0, Math.min(spend(), bonusCap(num('#total')))); K.preview(); },
     async submit(btn) {
@@ -202,8 +202,8 @@
         const who = client.by_qr ? client.qr_grant : client.lookup;
         const r = await api('/admin/purchases', { method: 'POST', body: { client: who, brand, check_no: check, total, bonus_used: client.by_qr ? bonus : 0 } });
         modal(`<div style="text-align:center"><div style="font-size:64px">✅</div><h3>Проведено</h3>
-          <p>Чек ${esc(check)} · ${fmt(total)} ₸${bonus ? ` · списано ${fmt(bonus)} бонусов` : ''}</p>
-          <div class="gift-box" style="background:#E3F5F2">Начислено <b>+${fmt(r.cashback)}</b> бонусов (${r.rate}%)<br>Баланс клиента: <b>${fmt(r.balance)}</b></div>
+          <p>Чек ${esc(check)} · ${fmt(total)} ₸${bonus ? ` · списано ${fmt(bonus)} ${bonusov(bonus)}` : ''}</p>
+          <div class="gift-box" style="background:#E3F5F2">Начислено <b>+${fmt(r.cashback)}</b> ${bonusov(r.cashback)} (${r.rate}%)<br>Баланс клиента: <b>${fmt(r.balance)}</b></div>
           ${r.hundredth ? `<div class="gift-box" style="background:#FFF3D6">🎉 Этот клиент — юбилейный участник клуба! Подарок: <b>${esc(r.hundredth.title)}</b>.
             Он уже в приложении клиента${r.hundredth.code ? ` (код ${esc(r.hundredth.code)})` : ''} — можно выдать прямо сейчас.</div>` : ''}
           <button class="btn main" style="margin-top:16px" onclick="Staff.close();K.home()">Следующий клиент</button></div>`);
@@ -269,8 +269,8 @@
       const c = palChecks[i], el = $('#palB');
       const bonus = el ? Math.max(0, parseInt((el.value || '').replace(/\D/g, ''), 10) || 0) : 0;
       if (bonus && !confirm(c.bonus_ok === false
-        ? `Списать ${fmt(bonus)} бонусов? Затем сделайте в Paloma скидку ${fmt(bonus)} ₸ на чек ${c.number || c.id}.`
-        : `Списать ${fmt(bonus)} бонусов и записать оплату в чек ${c.number || c.id}?`)) {
+        ? `Списать ${fmt(bonus)} ${bonusov(bonus)}? Затем сделайте в Paloma скидку ${fmt(bonus)} ₸ на чек ${c.number || c.id}.`
+        : `Списать ${fmt(bonus)} ${bonusov(bonus)} и записать оплату в чек ${c.number || c.id}?`)) {
         // «Отмена» — ничего не отправили: говорим об этом, а не молчим (16.12.2026: кассир решил, что кнопка не работает)
         const er = $('#palErr'); if (er) er.textContent = 'Отменено: чек не привязан. Нажмите «Привязать чек к клиенту» ещё раз или поставьте 0 бонусов.';
         return;

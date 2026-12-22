@@ -380,7 +380,7 @@
         <div id="rwGift">${lbl('Какой подарок')}${inp('cRT', ch.reward_text, 'text', 'maxlength="80" placeholder="Топпинг в подарок"')}
           <p class="muted small" style="margin-top:6px">Клиент получит подарок с QR-кодом в «Мои подарки», кассир отсканирует его — подарок отметится выданным.</p></div>
         <div id="rwBoost" class="grid2"><div>${lbl('Кэшбэк, %')}${inp('cBP', ch.boost_percent || 15, 'number')}</div><div>${lbl('На сколько дней')}${inp('cBD', ch.boost_days || 3, 'number')}</div></div>
-        ${lbl('Цвет карточки')}<div style="display:flex;gap:8px">${COLORS.map(c => `<button class="colorbtn ${c === ch.color ? 'on' : ''}" style="background:${c}" onclick="AdmSet.pickColor(this)" data-c="${c}"></button>`).join('')}</div>
+        ${lbl('Цвет карточки')}<div style="display:flex;gap:8px">${COLORS.map(c => `<button class="colorbtn ${c === ch.color ? 'on' : ''}" style="background:${c}" onclick="AdmSet.pickColor(this)" data-c="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>
         <div class="r" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b>Включён</b>
           <button class="switch ${ch.active ? 'on' : ''}" id="cOn" onclick="this.classList.toggle('on')"></button></div>
         ${err()}${saveBtn(`AdmSet.saveChallenge(${id || 0})`)}

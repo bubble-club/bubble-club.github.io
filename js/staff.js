@@ -34,13 +34,23 @@
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   };
 
+  const sending = {};            // запросы на запись, которые ещё идут (Staff.api)
   const Staff = window.Staff = {
     store,
     apiBase() { return (store.get('club:api') || window.CLUB_API || '').replace(/\/$/, ''); },
     key() { return store.get(sk('staffkey')); },
     role() { return store.get(sk('staffrole')); },
     signOut() { setSession(PAGE, '', '', ''); location.reload(); },
-    async api(path, opts = {}) {
+    // Два быстрых нажатия «Сохранить» отправляли запись дважды (ручные бонусы: 600 вместо 300, 23.12.2026): пока такой же
+    // запрос на запись не закончился, второй не отправляем — оба нажатия получают один ответ
+    api(path, opts = {}) {
+      const key = opts.method && opts.method !== 'GET' ? [opts.method, path, JSON.stringify(opts.body)].join(' ') : '';
+      if (sending[key]) return sending[key];
+      const answer = Staff.request(path, opts);
+      if (key) { const free = () => { delete sending[key]; }; sending[key] = answer; answer.then(free, free); }
+      return answer;
+    },
+    async request(path, opts) {
       const base = Staff.apiBase();
       if (!base) throw new Error('Не указан адрес сервера клуба');
       let res;
@@ -49,7 +59,8 @@
           headers: { 'Content-Type': 'application/json', 'X-Admin-Key': Staff.key() },
           body: opts.body ? JSON.stringify(opts.body) : undefined });
       } catch (e) { throw new Error('Нет связи с сервером клуба'); }
-      const data = await res.json().catch(() => ({}));
+      let cut = false;
+      const data = await res.json().catch(() => { cut = true; return {}; });
       if (!res.ok) {
         // 422 — сервер не принял введённые данные (например, слишком большая сумма чека)
         const msg = res.status === 422 && data.fields ? 'Проверьте введённые данные: сумма чека — до 1 000 000 ₸, поля без лишних символов'
@@ -60,6 +71,10 @@
         }
         const err = new Error(msg);
         err.status = res.status; throw err;
+      }
+      if (cut) {                     // ответ оборвался: запись могла пройти
+        throw new Error(opts.method && opts.method !== 'GET' ? 'Связь прервалась. Запись могла пройти — проверьте, прежде чем повторять'
+          : 'Связь прервалась. Повторите');
       }
       return data;
     },
@@ -79,6 +94,9 @@
     },
     // Мелкие иконки кнопок — контуры lucide (lucide.dev, ISC), как в js/app.js
     ic: name => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`,
+    // Слово при числе: 1 покупка, 2 покупки, 11 покупок, 21 покупка
+    pl: (n, one, few, many) => { n = Math.abs(Math.round(n || 0)) % 100; return n % 10 === 1 && n !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? few : many; },
+    bonusov: n => Staff.pl(n, 'бонус', 'бонуса', 'бонусов'),
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     when(iso) {
       if (!iso) return ''; const d = new Date(iso), p = n => String(n).padStart(2, '0');

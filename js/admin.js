@@ -1,7 +1,7 @@
 /* Админка владельца: сводка, клиенты, «Написать клубу», покупки и возвраты. */
 (function () {
   'use strict';
-  const { api, fmt, esc, when, toast, modal, store } = Staff;
+  const { api, fmt, esc, when, toast, modal, store, pl, bonusov } = Staff;
   const $ = s => document.querySelector(s);
   const app = $('#app');
   let tab = store.get('club:admintab') || 'stats';
@@ -250,7 +250,7 @@
         <div class="grow"><b>Сотрудники в клубе</b><div class="w">${EMP.employees.length ? `${fmt(EMP.employees.length)} в списке · ${fmt(EMP.in_club)} зарегистрированы в клубе` : 'Занесите сотрудников — увидите их покупки и бонусы'}</div></div>
         ${warn ? `<span class="badge new">⚠ ${warn}</span>` : ''}<div class="go">›</div></div></div>`;
   }
-  const pokupok = n => n % 10 === 1 && n % 100 !== 11 ? 'покупка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'покупки' : 'покупок';
+  const pokupok = n => pl(n, 'покупка', 'покупки', 'покупок');
   const chel = n => n % 10 === 1 && n % 100 !== 11 ? 'человек' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'человека' : 'человек';
 
   async function customers(q = '') {
@@ -262,7 +262,7 @@
       <div class="card list" style="margin-top:12px">${rows.length ? rows.map(c => `
         <div class="r tappable" onclick="Adm.customer('${Staff.arg(c.phone)}')"><div class="grow">${esc(c.name || 'Без имени')} ${c.telegram ? '✈️' : ''}${c.employee ? ' <span class="badge gray">сотрудник</span>' : ''}
           <div class="w">+7 ${c.phone} · уровень ${c.level} · покупок на ${fmt(c.spent)} ₸</div></div>
-          <div style="text-align:right"><b>${fmt(c.balance)}</b><div class="w">бонусов</div></div></div>`).join('')
+          <div style="text-align:right"><b>${fmt(c.balance)}</b><div class="w">${bonusov(c.balance)}</div></div></div>`).join('')
         : '<div class="empty">Клиентов не найдено</div>'}</div>`);
   }
 
@@ -271,7 +271,7 @@
     modal(`<div class="next"><div class="chest pet-box"><img src="${esc(Staff.pet(c.level))}" alt=""></div>
         <div><b style="font-size:18px">${esc(c.name || 'Без имени')}</b><p>+7 ${c.phone}${c.telegram ? ' · Telegram ✓' : ''}</p>${c.employee ? `<span class="badge new">Сотрудник: ${esc(c.employee)}</span>` : ''}</div></div>
       <div class="card list" style="margin-top:12px">
-        <div class="r"><div class="grow">Баланс</div><b>${fmt(c.balance)} бонусов</b></div>
+        <div class="r"><div class="grow">Баланс</div><b>${fmt(c.balance)} ${bonusov(c.balance)}</b></div>
         <div class="r"><div class="grow">Уровень / кэшбэк</div><b>${c.level.n} · ${c.cashback}%</b></div>
         <div class="r"><div class="grow">Покупок на сумму</div><b>${fmt(c.spent)} ₸</b></div>
         <div class="r tappable" onclick="Adm.birthday('${Staff.arg(c.phone)}','${Staff.arg(c.birthday || '')}')"><div class="grow">День рождения<div class="w">клиент указывает её один раз — нажмите, чтобы исправить</div></div><b>${c.birthday ? esc(c.birthday.startsWith('2000-') ? c.birthday.slice(8, 10) + '.' + c.birthday.slice(5, 7) : c.birthday.split('-').reverse().join('.')) : '—'}</b></div>
@@ -328,7 +328,7 @@
           <div class="r tappable" onclick="Adm.empEdit(${e.id})"><div class="grow">${esc(e.name)}${e.note ? ` <span class="muted small">· ${esc(e.note)}</span>` : ''}
             <div class="w">+7 ${e.phone} · ${e.in_club ? `в клубе · ${fmt(e.purchases_30)} ${pokupok(e.purchases_30)} за 30 дн. на ${fmt(e.spent_30)} ₸ · кэшбэк ${fmt(e.cashback_30)}` : 'не зарегистрирован в клубе'}</div>
             ${e.flags.map(f => `<div class="w" style="color:var(--bad);font-weight:600">⚠ ${esc(f)}</div>`).join('')}</div>
-            ${e.in_club ? `<div style="text-align:right"><b>${fmt(e.balance)}</b><div class="w">бонусов</div></div>` : ''}<div class="go">›</div></div>`).join('')
+            ${e.in_club ? `<div style="text-align:right"><b>${fmt(e.balance)}</b><div class="w">${bonusov(e.balance)}</div></div>` : ''}<div class="go">›</div></div>`).join('')
           : '<div class="empty">Список пуст. Нажмите «Добавить списком» и вставьте имена и телефоны сотрудников.</div>'}</div>`);
     },
     empBulk() {
@@ -353,7 +353,7 @@
     empEdit(id) {
       const e = (EMP && EMP.employees.find(x => x.id === id)) || { id: 0, name: '', phone: '', note: '', flags: [] };
       const stats = e.in_club ? `<div class="card list" style="margin-top:12px">
-          <div class="r"><div class="grow">Аккаунт в клубе</div><b>${esc(e.level)} · ${fmt(e.balance)} бонусов</b></div>
+          <div class="r"><div class="grow">Аккаунт в клубе</div><b>${esc(e.level)} · ${fmt(e.balance)} ${bonusov(e.balance)}</b></div>
           <div class="r"><div class="grow">Покупок за 30 дней</div><b>${fmt(e.purchases_30)} на ${fmt(e.spent_30)} ₸</b></div>
           <div class="r"><div class="grow">Кэшбэк за 30 дней</div><b>+${fmt(e.cashback_30)}</b></div>
           <div class="r"><div class="grow">Потратил бонусов за 30 дней</div><b>${fmt(e.bonus_used_30)}</b></div>
@@ -394,7 +394,7 @@
           <div class="list" style="margin-top:12px;max-height:50vh;overflow-y:auto">${rows.length ? rows.map(c => `
             <div class="r tappable" onclick="Staff.close();Adm.customer('${Staff.arg(c.phone)}')"><div class="grow">${esc(c.name || 'Без имени')} ${c.telegram ? '✈️' : ''}
               <div class="w">+7 ${c.phone} · покупок на ${fmt(c.spent)} ₸${c.marketing ? '' : ' · без согласия на рассылки'}</div></div>
-              <div style="text-align:right"><b>${fmt(c.balance)}</b><div class="w">бонусов</div></div></div>`).join('') : '<div class="empty">В этой группе пока никого</div>'}</div>`);
+              <div style="text-align:right"><b>${fmt(c.balance)}</b><div class="w">${bonusov(c.balance)}</div></div></div>`).join('') : '<div class="empty">В этой группе пока никого</div>'}</div>`);
       } catch (e) { toast(e.message); }
     },
     writeGroup(key) {
@@ -451,7 +451,7 @@
     },
     async bcDelete(id) {
       const x = ((GR && GR.journal) || []).find(b => b.id === id);
-      if (!x || !confirm(`Удалить рассылку у ${fmt(x.sent)} гостей?\n\n«${x.text.slice(0, 120)}»\n\nОна пропадёт из «Сообщений от клуба» и ленты в приложении. `
+      if (!x || !confirm(`Удалить рассылку у ${fmt(x.sent)} ${pl(x.sent, 'гостя', 'гостей', 'гостей')}?\n\n«${x.text.slice(0, 120)}»\n\nОна пропадёт из «Сообщений от клуба» и ленты в приложении. `
         + 'Сообщения в Telegram и push-уведомления уже на телефонах гостей — их вернуть нельзя.')) return;
       try {
         await api('/admin/broadcasts/' + id, { method: 'DELETE' });

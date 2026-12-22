@@ -2,10 +2,10 @@
    Фирменная деталь — точка цвета бренда: бирюза WeDrink, синий DearBox, золото клуба. */
 :root {
   --bg: #F7F4EE; --card: #FFFFFF; --soft: #F1ECE3; --line: #E9E2D7;
-  --ink: #1F1B16; --ink-2: #5E554A; --muted: #7B7266;
-  --wd: #12A89D; --wd-deep: #0B7F77; --wd-ink: #0B7F77; --wd-soft: #E4F3F1;
+  --ink: #1F1B16; --ink-2: #5E554A; --muted: #6F665B;
+  --wd: #12A89D; --wd-deep: #0B7F77; --wd-ink: #0A736C; --wd-soft: #E4F3F1;
   --db: #1E3FB4; --gold: #E9A92A; --gold-soft: #FBF1DC;
-  --ok: #15803D; --bad: #DC2626; --hot: #B45309;
+  --ok: #15803D; --bad: #C92020; --hot: #B45309;
   --grad: var(--wd-deep);                 /* раньше переход цвета; имя оставлено для кассы и админки */
   --ease: cubic-bezier(.22, 1, .36, 1);
   --r-sm: 8px; --r: 12px; --r-card: 16px; --r-lg: 20px;
