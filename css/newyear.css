@@ -4,6 +4,12 @@ html.ny { --bg: #EEF3F2; --soft: #E3ECEA; --line: #D7E3E1; --pine: #123F38; }
 html.ny, html.ny body { background: #DDE8E6; }
 .ny .btn.main, .ny .install button:not(.x) { background: var(--pine); }
 
+/* Safari на iPhone красит полосы вокруг сайта (часы, адрес) в цвет заставки, а потом — того, что закреплено у верхнего края:
+   заставка тёмно-зелёная вместо бирюзовой и тонкая полоска того же цвета вверху (на внутренних страницах она под их шапкой) */
+.ny .splash { background: var(--pine); }
+.ny body::before { content: ""; position: fixed; top: 0; left: 50%; width: 100%; max-width: 430px; height: 4px; transform: translateX(-50%);
+  background: var(--pine); z-index: 3; pointer-events: none; }
+
 /* зимнее небо в шапке вкладок: гирлянда, снег, сугроб внизу. Карточки заходят на него снизу */
 .ny .with-nav .top { position: relative; overflow: hidden; color: #fff;
   padding-top: calc(60px + env(safe-area-inset-top)); padding-bottom: 104px; margin-bottom: -88px;
