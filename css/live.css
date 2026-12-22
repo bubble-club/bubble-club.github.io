@@ -2,6 +2,13 @@
    Стаканчик на полоске показывает место гостя на пути к уровню, тапиока (img/pearl.svg) считает визиты в челленджах. */
 #view { animation: none; }
 
+/* шапка вкладок: бирюза клуба, пузырьки, волна снизу; карточки заходят на неё. Новогодняя шапка (css/newyear.css) ложится поверх этих правил */
+.with-nav .top { position: relative; overflow: hidden; color: #fff; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: 96px; margin-bottom: -80px;
+  background: #0A736C url(../img/top/bubbles.svg) center env(safe-area-inset-top) no-repeat; }
+.with-nav .top > * { position: relative; z-index: 2; } .with-nav .top ~ * { position: relative; z-index: 1; }
+.with-nav .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 44px; z-index: 1; background: url(../img/top/wave.svg) center / 100% 100% no-repeat; }
+.with-nav .top .hi, .with-nav .top + .pad > p.muted:first-child { color: #EEFAF8; }
+
 /* пальцем вбок — карточка наклоняется, вверх-вниз — страница листается как обычно */
 .lvl-card { touch-action: pan-y; }
 /* карточка уровня: цвета те же, свет — за медалью, а не под белым текстом, чтобы он читался */

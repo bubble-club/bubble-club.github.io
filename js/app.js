@@ -48,7 +48,7 @@
     if (sp && /^src_[\w-]{1,40}$/i.test(sp)) store.set('club:src', sp.slice(4));
     try {
       TG.ready(); TG.expand();
-      TG.setHeaderColor('#F7F4EE'); TG.setBackgroundColor('#F7F4EE');
+      TG.setHeaderColor('#0A736C'); TG.setBackgroundColor('#F7F4EE');
       if (TG.setBottomBarColor) TG.setBottomBarColor('#FFFFFF');
     } catch (e) {}
   }
