@@ -555,7 +555,7 @@
         ${LIVE && S.live && S.live.boost ? `<div class="lvl boost">Кэшбэк ${S.live.boost.percent}% до ${isoToLocal(S.live.boost.until).slice(0, 5)}</div>` : ''}
         <div class="bal ${digits >= 6 ? 'd6' : digits === 5 ? 'd5' : ''}"><span class="num">${fmt(S.balance)}</span><small>${bonusov(S.balance)}</small></div>
         <div class="cap">1 бонус = 1 ₸, оплатить можно до ${MAX_BONUS}% покупки</div>
-        ${n ? `<div class="track" style="--p:${levelPart().toFixed(3)}" aria-hidden="true"><div class="fill"><i></i></div><div class="run"><b></b></div></div>
+        ${n ? `<div class="track" style="--p:${levelPart().toFixed(3)}" aria-hidden="true"><div class="fill"><i></i></div><div class="run"><b>${ic('cup')}</b></div></div>
         <div class="trow"><span>${ready ? `Уровень ${esc(n.name)} уже ваш` : `Ещё ${fmt(left)} ₸ до ${esc(n.name)}`}</span><span>${n.cb}% и подарок</span></div>`
           : '<div class="trow"><span>Максимальный уровень клуба</span></div>'}
         ${levelTerm() ? `<div class="cap term">${ic('clock')}${levelTerm()}</div>` : ''}
@@ -661,7 +661,7 @@
           <div class="pt">${here ? '<div class="st">Ваш уровень</div>' : ''}<b class="nm">${esc(l.name)}${done ? ic('check') : here ? '' : ic('lock')}</b>
             <div class="fr">${l.from ? `от ${fmt(l.from)} ₸<span> покупок</span>` : 'с первой покупки'}</div></div>
           <div class="cb"><strong>${l.cb}%</strong><span>бонусами</span></div>${gift}
-          ${here && next ? `<div class="pr"><div class="track" style="--p:${levelPart().toFixed(3)}" aria-hidden="true"><div class="fill"><i></i></div><div class="run"><b></b></div></div>
+          ${here && next ? `<div class="pr"><div class="track" style="--p:${levelPart().toFixed(3)}" aria-hidden="true"><div class="fill"><i></i></div><div class="run"><b>${ic('cup')}</b></div></div>
             <div class="trow"><span>${chestReady() ? `${esc(next.name)} уже можно открыть` : `Ещё ${fmt(leftToNext())} ₸ до ${esc(next.name)}`}</span></div></div>` : ''}</div>`; }).join('')}</div>
       <p class="muted small" style="margin:10px 4px">Уровень зависит от покупок в WeDrink и DearBox за последние 12 месяцев. Новый уровень держится год:
         ${LEVEL_TERM.renew_visits} ${pokupok(LEVEL_TERM.renew_visits)} за этот год — и он продлится ещё на год, иначе опустится на один уровень. Если покупку вернули, уровень пересчитывается.</p>
