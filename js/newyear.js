@@ -14,7 +14,7 @@
 
   // ---------- Снежинки: появляются по одной через случайную паузу ----------
   const PAUSE = [1.5, 6];                       // секунд между снежинками; больше — снега меньше (сейчас на экране около 5)
-  if (query.get('snow') === '1') root.classList.add('ny-move');
+  if (query.get('snow') === '1' || query.get('motion') === '1') root.classList.add('ny-move');
   else if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const box = document.createElement('div');

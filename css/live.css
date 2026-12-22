@@ -1,0 +1,78 @@
+/* Приложение клиента: доработка поверх app.css (касса и админка этот файл не подключают). Движение — js/motion.js.
+   Сквозная деталь — жемчужина тапиоки: метка на пути к уровню, счёт в челленджах, точка у открытой вкладки. */
+:root { --pearl: radial-gradient(circle at 34% 28%, #93695A 0, #3B2119 44%, #1B0E0A 100%); }
+#view { animation: none; }
+
+/* карточка уровня: цвета те же, свет — за медалью, а не под белым текстом, чтобы он читался */
+.hero.lvl-card { padding: 20px; margin-top: 4px;
+  background: radial-gradient(75% 62% at 84% 14%, var(--hl) 0%, transparent 100%), linear-gradient(200deg, color-mix(in srgb, var(--hl) 16%, var(--hd)) 0%, var(--hd) 62%); background-color: var(--hd); }
+.hero.lvl-card::before { inset: 0 -40%; transform: translateX(calc(var(--sx, 0) * 22%)); }
+.hero.lvl-card > .glint { position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, .34) 50%, transparent 62%); }
+.hero.lvl-card .char { right: 10px; top: 12px; transform: translate(calc(var(--sx, 0) * 7px), calc(var(--sy, 0) * 7px)); }
+.hero.lvl-card .char img { width: 112px; height: 112px; }
+.lvl-card .lname { font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.lvl-card .lcb { font-size: 15px; margin-top: 4px; max-width: calc(100% - 116px); }
+.hero.lvl-card .bal { position: relative; display: flex; align-items: baseline; gap: 8px; margin-top: 48px; max-width: none; font-size: 56px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.hero.lvl-card .bal.d5 { font-size: 52px; } .hero.lvl-card .bal.d6 { font-size: 44px; }
+.hero.lvl-card .bal .num { word-spacing: -.12em; }
+.hero.lvl-card .bal small { font-size: 20px; font-weight: 500; opacity: 1; }
+.hero.lvl-card .cap { opacity: 1; margin-top: 8px; font-size: 13px; }
+.gain { position: absolute; left: 0; top: -36px; background: #fff; color: var(--ht); font-size: 17px; font-weight: 600; letter-spacing: 0; line-height: 28px; padding: 0 12px; border-radius: 14px; text-shadow: none; }
+.track { position: relative; height: 8px; margin: 28px 12px 0; }
+.track::before, .track .fill { content: ""; position: absolute; inset: 0 -12px; border-radius: 4px; background: rgba(255, 255, 255, .26); overflow: hidden; }
+.track .fill i { position: absolute; inset: 0; border-radius: 4px; background: #fff; transform: translateX(calc((var(--p) - 1) * 100%)); }
+.track .run { position: absolute; inset: 0; transform: translateX(calc(var(--p) * 100%)); }
+.track .run b { position: absolute; left: -12px; top: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--pearl); box-shadow: 0 2px 5px rgba(0, 0, 0, .35); }
+.trow { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; margin-top: 16px; }
+.hero.lvl-card .qrbtn { margin-top: 20px; font-weight: 600; background: #fff; border-radius: 16px; }
+
+.hero:not(.lvl-card) .bal { max-width: none; }   /* «Пригласить друга»: значка справа нет, строка целиком */
+
+/* напитки на главной */
+h2 { margin-top: 32px; }
+.nws { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scroll-padding: 16px; scroll-snap-type: x proximity; scrollbar-width: none; } .nws::-webkit-scrollbar { display: none; }
+.nw { flex: 0 0 140px; scroll-snap-align: start; } .nw .ph { height: 160px; border-radius: 16px; background: #F1ECEC !important; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 56px; }
+.nw .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nw .n { font-size: 14px; font-weight: 500; line-height: 1.3; margin: 8px 4px 0; } .nw .p { font-size: 14px; color: var(--ink-2); margin: 4px 4px 0; font-variant-numeric: tabular-nums; }
+
+/* челленджи: до пяти шагов — жемчужинами */
+.scroll { margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 16px; }
+.pcount { display: flex; gap: 8px; margin-top: 12px; height: 20px; } .pcount i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); } .pcount i.on { background: var(--pearl); box-shadow: none; }
+
+/* меню */
+.tabs { position: relative; } .tabs .thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: var(--r-sm); background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.tabs button { position: relative; } .tabs button.on { background: none; box-shadow: none; }
+.tile { padding: 0 0 12px; overflow: hidden; } .tile .ph { border-radius: 0; } .tile .ph:has(img) { background: #F1ECEC !important; } .tile .n { margin: 12px 12px 0; } .tile .s, .tile .p { margin-left: 12px; margin-right: 12px; }
+.tile .fav { top: 4px; right: 4px; width: 44px; height: 44px; background: none; color: var(--ink-2); }
+.cat { font-size: 17px; font-weight: 600; color: var(--ink); margin: 28px 4px 12px; }
+.sheet:has(> .item-ph) > .close { top: 32px; right: 28px; }
+.item-ph { height: 260px; margin: -8px -8px 0; border-radius: 16px; background: #F1ECEC; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 96px; }
+.item-ph img, .fly img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.fly { position: fixed; z-index: 20; pointer-events: none; border-radius: 16px; overflow: hidden; }
+
+/* уровни: один путь вместо плиток и таблицы */
+.ps { position: relative; display: grid; grid-template-columns: 72px 1fr auto; column-gap: 12px; padding: 12px 4px 20px; }
+.ps .pm { position: relative; z-index: 1; width: 72px; height: 72px; border-radius: 50%; background: var(--card); display: grid; place-items: center; } .ps .pm img { width: 64px; height: 64px; object-fit: contain; display: block; }
+.ps.lock .pm img { opacity: .5; filter: saturate(.6); }
+.ps .pt { padding-top: 12px; } .ps b.nm { font-size: 17px; font-weight: 600; } .ps .fr { font-size: 14px; color: var(--ink-2); margin-top: 2px; } .ps .gf { font-size: 14px; color: var(--ink-2); margin-top: 8px; line-height: 1.4; }
+.ps strong { padding-top: 12px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; } .ps.lock strong, .ps.lock .nm { color: var(--ink-2); }
+.ps .rail { position: absolute; left: 38px; top: 48px; width: 4px; height: 100%; border-radius: 2px; background: var(--line); }
+.ps .rail b { position: absolute; inset: 0; border-radius: 2px; background: #3B2119; transform: scaleY(var(--f)); transform-origin: top; }
+.ps .rail em { position: absolute; inset: 0; transform: translateY(calc(var(--f) * 100%)); } .ps .rail em::after { content: ""; position: absolute; left: -8px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--pearl); box-shadow: 0 2px 4px rgba(0, 0, 0, .25); }
+.ps .left { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 500; color: var(--ink); }
+
+/* история по месяцам */
+.list .mon { font-size: 13px; font-weight: 500; color: var(--ink-2); padding: 16px 0 4px; }
+
+/* нижнее меню не пересобирается: жемчужина переезжает к открытой вкладке */
+nav.tabbar .mark { position: absolute; left: 4px; right: 4px; top: -4px; height: 8px; pointer-events: none; transform: translateX(calc(var(--t) * 20%)); transition: transform .38s var(--ease); }
+nav.tabbar .mark::after { content: ""; position: absolute; left: calc(10% - 4px); top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--pearl); }
+nav.tabbar .i { transition: opacity .2s var(--ease), transform .28s var(--ease); } nav.tabbar button.on .i { transform: translateY(-1px) scale(1.08); } nav.tabbar button:active .i { transform: scale(.92); }
+
+/* шторки: за верхний край можно потянуть вниз */
+.grab { width: auto; height: 32px; margin: -12px -24px 0; background: none; border-radius: 0; touch-action: none; cursor: grab; display: grid; place-items: center; } .grab::after { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
+.modal.bye { pointer-events: none; }
+.pearls { position: absolute !important; inset: 0; overflow: hidden; pointer-events: none; z-index: 0 !important; } .pearls i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c) 55%, #fff) 0, var(--c) 55%); }
+@media (max-width: 350px) { .hero.lvl-card .bal { font-size: 48px; } .hero.lvl-card .bal.d5 { font-size: 44px; } .hero.lvl-card .bal.d6 { font-size: 38px; } .hero.lvl-card .bal small { font-size: 17px; } .trow { font-size: 13px; }
+  .ps { grid-template-columns: 60px 1fr auto; } .ps .pm { width: 60px; height: 60px; } .ps .pm img { width: 54px; height: 54px; } .ps .pt, .ps strong { padding-top: 8px; } .ps .rail { left: 32px; top: 40px; } }
