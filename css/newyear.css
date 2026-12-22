@@ -37,3 +37,17 @@ html.ny, html.ny body { background: #DDE8E6; }
 .ny .with-nav .top + .pad > p.muted:first-child { color: #CFE3DD; }
 .ny .slot.locked { background: #F7FAF9; }
 .ny .chips button.on { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+
+/* редкие снежинки поверх экрана: нажатиям не мешают, под нижним меню и под окнами (QR остаётся чистым) */
+.ny-fall { position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 430px; transform: translateX(-50%);
+  overflow: hidden; pointer-events: none; z-index: 3; }
+.ny-fall i { position: absolute; top: -24px; height: calc(100% + 48px); animation: ny-fall var(--d) linear infinite; will-change: transform; }
+.ny-fall b { display: block; opacity: .7; background: url(../img/ny/flake.svg) center / contain no-repeat; animation: ny-sway 7s ease-in-out infinite alternate; }
+@keyframes ny-fall { to { transform: translateY(100%); } }
+@keyframes ny-sway { from { transform: translateX(-10px) rotate(0); } to { transform: translateX(10px) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .ny-fall { display: none; } }
+/* ?snow=1 — показать снег и там, где анимации выключены в системе (сильнее общего правила в app.css) */
+.ny-move .ny-fall { display: block; }
+.ny-move .ny-fall i { animation-duration: var(--d) !important; }
+.ny-move .ny-fall b { animation-duration: 7s !important; }
+.ny-move .with-nav .top::before { animation: ny-snow 16s linear infinite !important; }
