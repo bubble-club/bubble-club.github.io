@@ -1,0 +1,39 @@
+/* Новогоднее оформление. Работает только при <html class="ny"> (ставит js/newyear.js), обычный вид не меняет.
+   Убрать: в js/config.js поставить window.CLUB_THEME = ''. */
+html.ny { --bg: #EEF3F2; --soft: #E3ECEA; --line: #D7E3E1; --pine: #123F38; }
+html.ny, html.ny body { background: #DDE8E6; }
+.ny .btn.main, .ny .install button:not(.x) { background: var(--pine); }
+
+/* зимнее небо в шапке вкладок: гирлянда, снег, сугроб внизу. Карточки заходят на него снизу */
+.ny .with-nav .top { position: relative; overflow: hidden; color: #fff;
+  padding-top: calc(60px + env(safe-area-inset-top)); padding-bottom: 104px; margin-bottom: -88px;
+  background: var(--pine) url(../img/ny/garland.svg) center env(safe-area-inset-top) / 430px 56px no-repeat; }
+.ny .with-nav .top > * { position: relative; z-index: 2; }
+.ny .with-nav .top::before { content: ""; position: absolute; left: 0; right: 0; top: -240px; bottom: 0;
+  background: url(../img/ny/snow.svg) center top / 215px 240px; animation: ny-snow 16s linear infinite; }
+.ny .with-nav .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 44px; z-index: 1;
+  background: url(../img/ny/drift.svg) center / 100% 100% no-repeat; }
+.ny .with-nav .top ~ * { position: relative; z-index: 1; }
+.ny .with-nav .top .hi { color: #CFE3DD; }
+.ny .with-nav .top .hi::before { content: "С наступающим! "; }
+.ny.ny-after .with-nav .top .hi::before { content: "С Новым годом! "; }
+@keyframes ny-snow { to { transform: translateY(240px); } }
+
+/* снег на карточке баланса */
+.ny .hero.lvl-card::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; pointer-events: none;
+  background: url(../img/ny/cap.svg) center top / 100% 100% no-repeat; }
+.ny .hero.lvl-card { padding-top: 32px; }
+.ny .hero.lvl-card .char { top: 20px; }
+
+/* экран входа */
+.ny .auth:has(> .logo) { color: var(--ink); padding-top: calc(84px + env(safe-area-inset-top));
+  background: url(../img/ny/garland.svg) center env(safe-area-inset-top) / 430px 56px no-repeat,
+    url(../img/ny/drift.svg) center calc(104px + env(safe-area-inset-top)) / 100% 44px no-repeat,
+    linear-gradient(var(--pine) calc(147px + env(safe-area-inset-top)), transparent 0); }
+
+@media (prefers-reduced-motion: reduce) { .ny .with-nav .top::before { animation: none; } }
+
+/* то, что попадает на тёмное небо: подпись на «Уровнях», закрытые уровни, выбранный фильтр */
+.ny .with-nav .top + .pad > p.muted:first-child { color: #CFE3DD; }
+.ny .slot.locked { background: #F7FAF9; }
+.ny .chips button.on { background: var(--gold); border-color: var(--gold); color: var(--ink); }
