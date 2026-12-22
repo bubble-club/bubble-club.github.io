@@ -69,6 +69,10 @@ window.Motion = (function () {
     rise(all('#view .pad > *:not(.hero)'), { delay: 160, step: 60, max: 6 });
   }
 
+  // Экран увеличен — отмечаем это на странице: тогда жесты для уменьшения работают везде, а карточка не наклоняется
+  const vv = window.visualViewport, zoomed = () => document.documentElement.classList.contains('zoomed');
+  if (vv) vv.addEventListener('resize', () => document.documentElement.classList.toggle('zoomed', vv.scale > 1.01));
+
   // ---------- Карточка наклоняется за пальцем ----------
   let card = null, tx = 0, ty = 0, x = 0, y = 0, last = 0, raf = 0;
   function lean(t) {
@@ -83,7 +87,7 @@ window.Motion = (function () {
   }
   const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(lean); } };
   function point(e) {
-    const c = e.target.closest && e.target.closest('.lvl-card');
+    const c = !zoomed() && e.target.closest && e.target.closest('.lvl-card');
     if (!c) { if (card) { tx = ty = 0; wake(); } return; }
     if (c !== card) card = c;
     const r = c.getBoundingClientRect(), lim = v => Math.max(-1, Math.min(1, v));

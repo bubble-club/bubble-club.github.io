@@ -2,6 +2,12 @@
    Стаканчик на полоске показывает место гостя на пути к уровню, тапиока (img/pearl.svg) считает визиты в челленджах. */
 #view { animation: none; }
 
+/* экран не увеличивается случайно: двумя пальцами и двойным нажатием — нет, прокрутка — да. Тексты правил (.doc) увеличивать можно.
+   Если экран всё-таки увеличен (html.zoomed ставит motion.js), жесты открыты везде: вернуть обратно можно с любого места */
+html:not(:has(.doc)) { touch-action: pan-x pan-y; }
+.zoomed, .zoomed * { touch-action: auto !important; }
+.search input, .composer textarea { font-size: 16px; }   /* поле мельче 16px iPhone при нажатии увеличивает вместе со всем экраном */
+
 /* картинки — часть экрана: долгое нажатие не предлагает «сохранить», мышью их не вытащить; нажатие получает то, на чём картинка лежит */
 img { pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 img, button, .tappable, .hero, .lv, .top { -webkit-user-select: none; user-select: none; }
