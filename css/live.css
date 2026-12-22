@@ -41,7 +41,10 @@ img, button, .tappable, .hero, .lv, .top { -webkit-user-select: none; user-selec
 .hero.lvl-card > .glint { position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
   background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, .34) 50%, transparent 62%); }
 .hero.lvl-card .char { right: 10px; top: 12px; transform: translate(calc(var(--sx, 0) * 7px), calc(var(--sy, 0) * 7px)); }
-.hero.lvl-card .char img { width: 112px; height: 112px; }
+.hero.lvl-card .char img { width: 112px; height: 112px; filter: none; }
+/* тень значка — мягкое пятно, а не drop-shadow: Safari на iPhone обрезает такую тень по квадрату картинки, и виден её край */
+.hero.lvl-card .char::before { content: ""; position: absolute; inset: 8px -18px -28px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .36), rgba(0, 0, 0, .3) 40%, rgba(0, 0, 0, .13) 70%, rgba(0, 0, 0, .03) 90%, transparent); }
 .lvl-card .lname { font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
 .lvl-card .lcb { font-size: 15px; margin-top: 4px; max-width: calc(100% - 116px); }
 .hero.lvl-card .bal { position: relative; display: flex; align-items: baseline; gap: 8px; margin-top: 48px; max-width: none; font-size: 56px; font-weight: 600; line-height: 1; white-space: nowrap; }
@@ -88,7 +91,7 @@ h2 { margin-top: 32px; }
 .lv .fr { font-size: 14px; color: var(--ink-2); } .lv .gf { display: flex; gap: 6px; font-size: 14px; line-height: 1.35; color: var(--ink-2); margin-top: 4px; grid-column: 2 / -1; } .lv .gf .ico { width: 16px; height: 16px; margin-top: 1px; }
 .lv .cb { text-align: right; align-self: start; padding-top: 4px; } .lv .cb strong { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; } .lv .cb span { font-size: 12px; color: var(--ink-2); }
 .lv.cur { padding: 16px; border: 0; color: #fff; background: radial-gradient(29% 100% at 2% 0%, var(--hl) 0%, transparent 100%), var(--hd); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28), 0 12px 24px -12px rgba(0, 0, 0, .4); }
-.lv.cur .pm { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .3)); } .lv.cur .nm { font-size: 22px; } .lv.cur .st { font-size: 13px; font-weight: 500; } .lv.cur .cb strong { font-size: 26px; }
+.lv.cur .nm { font-size: 22px; } .lv.cur .st { font-size: 13px; font-weight: 500; } .lv.cur .cb strong { font-size: 26px; }
 .lv.cur .fr, .lv.cur .gf, .lv.cur .cb span { color: #fff; } .lv .pr { grid-column: 1 / -1; } .lv .pr .track { margin-top: 26px; }
 
 /* история по месяцам */
