@@ -25,6 +25,9 @@ html.ny, html.ny body { background: #DDE8E6; }
 .ny .hero.lvl-card { padding-top: 32px; }
 .ny .hero.lvl-card .char { top: 20px; }
 
+/* полоса с часами на iPhone — в цвет шапки */
+.ny .barcolor { background-color: var(--pine); } .ny #app:has(.auth > .logo) ~ .barcolor { display: block; }
+
 /* экран входа */
 .ny .auth:has(> .logo) { color: var(--ink); padding-top: calc(84px + env(safe-area-inset-top));
   background: url(../img/ny/garland.svg) center env(safe-area-inset-top) / 430px 56px no-repeat,
@@ -39,11 +42,12 @@ html.ny, html.ny body { background: #DDE8E6; }
 .ny .chips button.on { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 
 /* редкие снежинки поверх экрана: нажатиям не мешают, под нижним меню и под окнами (QR остаётся чистым) */
-.ny-fall { position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 430px; transform: translateX(-50%);
+/* 16px сверху и снизу свободны: слой во весь экран не давал Safari на iPhone забыть цвет заставки (полосы оставались бирюзовыми) */
+.ny-fall { position: fixed; top: 16px; bottom: 16px; left: 50%; width: 100%; max-width: 430px; transform: translateX(-50%);
   overflow: hidden; pointer-events: none; z-index: 3; }
 .ny-fall i { position: absolute; top: -24px; height: calc(100% + 48px); animation: ny-fall var(--d) linear both; will-change: transform; }
 .ny-fall b { display: block; opacity: .9; background: url(../img/ny/flake.svg) center / contain no-repeat; animation: ny-sway var(--w) ease-in-out infinite alternate; }
-@keyframes ny-fall { to { transform: translateY(100%); } }
+@keyframes ny-fall { 0% { opacity: 0; } 5%, 95% { opacity: 1; } to { opacity: 0; transform: translateY(100%); } }
 @keyframes ny-sway { from { transform: translateX(calc(-1 * var(--s))) rotate(0); } to { transform: translateX(var(--s)) rotate(90deg); } }
 /* ?snow=1 — показать снег и там, где анимации выключены в системе (сильнее общего правила в app.css) */
 .ny-move .ny-fall i { animation-duration: var(--d) !important; }

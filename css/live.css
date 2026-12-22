@@ -2,6 +2,11 @@
    Стаканчик на полоске показывает место гостя на пути к уровню, тапиока (img/pearl.svg) считает визиты в челленджах. */
 #view { animation: none; }
 
+/* Safari на iPhone (iOS 26) красит полосу с часами в background-color закреплённого у верхнего края блока (шире 90% экрана, выше 10px).
+   Полоска невидима (рисовать фон негде: content-box нулевой), нужна только ради цвета. Под нижним краем ничего закреплённого быть не должно. */
+.barcolor { display: none; position: fixed; top: 0; left: 0; right: 0; height: 0; padding-top: 16px; background-color: #0A736C; background-clip: content-box; pointer-events: none; z-index: 5; }
+.app.with-nav ~ .barcolor { display: block; }
+
 /* шапка вкладок: бирюза клуба, пузырьки, волна снизу; карточки заходят на неё. Новогодняя шапка (css/newyear.css) ложится поверх этих правил */
 .with-nav .top { position: relative; overflow: hidden; color: #fff; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: 96px; margin-bottom: -80px;
   background: #0A736C url(../img/top/bubbles.svg) center env(safe-area-inset-top) no-repeat; }
