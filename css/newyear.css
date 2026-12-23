@@ -17,6 +17,7 @@ html.ny, html.ny body { background: #DDE8E6; }
 .ny .with-nav .top .hi { color: #CFE3DD; }
 .ny .with-nav .top .hi::before { content: "С наступающим! "; }
 .ny.ny-after .with-nav .top .hi::before { content: "С Новым годом! "; }
+.ny:lang(kk) .with-nav .top .hi::before, .ny.ny-after:lang(kk) .with-nav .top .hi::before { content: "Жаңа жыл құтты болсын! "; }
 @keyframes ny-snow { to { transform: translateY(240px); } }
 
 /* снег на карточке баланса */

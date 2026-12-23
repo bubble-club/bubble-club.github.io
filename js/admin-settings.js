@@ -32,6 +32,9 @@
     `<input class="mini" id="${id}" type="${type}" value="${esc(value)}" ${extra}>`;
   const lbl = t => `<label class="lbl">${t}</label>`;
   const num = id => Number(($('#' + id) || {}).value);
+  // Казахский вариант текста: пусто — гость с казахским языком увидит русский
+  const KKHINT = '<p class="muted small" style="margin-top:6px">Для гостей, у которых клуб на казахском. Если не заполнить, они увидят русский текст.</p>';
+  const noKk = has => has ? '' : '<div class="w" style="color:var(--bad)">нет текста на казахском</div>';
   const val = id => (($('#' + id) || {}).value || '').trim();
   const day = iso => iso.split('-').reverse().join('.');
   const saveBtn = fn => `<button class="btn main" style="margin-top:16px" onclick="${fn}">Сохранить</button>
@@ -159,10 +162,10 @@
           <div class="grow">${t}<div class="w">${esc(when)}</div></div><b style="font-size:13px;color:${m.on ? 'var(--ok, #1a8a5a)' : 'var(--muted)'}">${m.on ? 'включено' : 'выключено'}</b></div>`; }).join('')}</div>`, '')}
       ${card('Челленджи', `<div class="list">${CH.length ? CH.map(ch => { const [st, color] = status(ch); return `<div class="r tappable" onclick="AdmSet.challenge(${ch.id})">
           <div class="grow">${esc(ch.emoji)} ${esc(ch.title)}<div class="w">${day(ch.starts_on)} — ${day(ch.ends_on)} · выполнили ${fmt(ch.completed)} ·
-          награда: ${esc(ch.reward_label)}</div></div><b style="color:${color};font-size:13px">${st}</b></div>`; }).join('')
+          награда: ${esc(ch.reward_label)}</div>${noKk(ch.title_kk)}</div><b style="color:${color};font-size:13px">${st}</b></div>`; }).join('')
           : '<p class="muted small">Челленджей пока нет — клиенты не видят этот раздел.</p>'}</div>`, `<button class="chipbtn" onclick="AdmSet.challenge()">+ Новый</button>`)}
       ${card('Акции (объявления)', `<div class="list">${S.promos.length ? S.promos.map((p, i) => `<div class="r tappable" onclick="AdmSet.promo(${i})">
-          <div class="grow">${esc(p.emoji)} ${esc(p.title)}<div class="w">${esc(p.text)}</div></div><div class="go">›</div></div>`).join('')
+          <div class="grow">${esc(p.emoji)} ${esc(p.title)}<div class="w">${esc(p.text)}</div>${noKk(p.title_kk && p.text_kk)}</div><div class="go">›</div></div>`).join('')
           : '<p class="muted small">Нет объявлений. Неделя дня рождения показывается клиентам автоматически.</p>'}</div>
           <p class="muted small" style="margin-top:6px">Только текст на главном экране — бонусы по нему не начисляются.</p>`, `<button class="chipbtn" onclick="AdmSet.promo(-1)">+ Новая</button>`)}
       ${card('Меню', `<p class="muted small" style="margin-top:8px">${S.menu ? 'Меню редактируется здесь.' : 'Сейчас показывается меню из приложения. После первого сохранения оно будет храниться здесь.'}</p>
@@ -352,11 +355,14 @@
       modal(`<h3>${i >= 0 ? 'Акция' : 'Новая акция'}</h3>
         <div class="grid2" style="grid-template-columns:80px 1fr"><div>${lbl('Эмодзи')}${inp('pE', p.emoji)}</div><div>${lbl('Название')}${inp('pT', p.title, 'text', 'maxlength="60"')}</div></div>
         ${lbl('Описание')}<textarea class="mini" id="pX" maxlength="240" rows="3">${esc(p.text)}</textarea>
+        ${lbl('Название на казахском')}${inp('pTk', p.title_kk || '', 'text', 'maxlength="60" lang="kk"')}
+        ${lbl('Описание на казахском')}<textarea class="mini" id="pXk" maxlength="240" rows="3" lang="kk">${esc(p.text_kk || '')}</textarea>${KKHINT}
         ${err()}${saveBtn(`AdmSet.savePromo(${i})`)}
         ${i >= 0 ? `<button class="btn ghost" style="color:var(--bad)" onclick="AdmSet.deletePromo(${i})">Удалить</button>` : ''}`);
     },
     async savePromo(i) {
-      const promos = S.promos.slice(), item = { emoji: val('pE'), title: val('pT'), text: val('pX') };
+      const promos = S.promos.slice(), old = promos[i] || {}, item = { emoji: val('pE'), title: val('pT'), text: val('pX'), title_kk: val('pTk'), text_kk: val('pXk'), 
+        at: old.title === val('pT') ? old.at : undefined };                // дописали перевод — дата в ленте прежняя
       if (i >= 0) promos[i] = item; else promos.push(item);
       await save({ promos });
     },
@@ -370,6 +376,8 @@
         <p>Сервер сам считает покупки клиента за время челленджа и один раз начисляет награду. Возвраты в прогресс не идут.</p>
         <div class="grid2" style="grid-template-columns:80px 1fr"><div>${lbl('Эмодзи')}${inp('cE', ch.emoji)}</div><div>${lbl('Название')}${inp('cT', ch.title, 'text', 'maxlength="80"')}</div></div>
         ${lbl('Описание для клиента')}<textarea class="mini" id="cD" maxlength="300" rows="2">${esc(ch.description)}</textarea>
+        ${lbl('Название на казахском')}${inp('cTk', ch.title_kk || '', 'text', 'maxlength="80" lang="kk"')}
+        ${lbl('Описание на казахском')}<textarea class="mini" id="cDk" maxlength="300" rows="2" lang="kk">${esc(ch.description_kk || '')}</textarea>${KKHINT}
         ${lbl('Что нужно сделать')}<select class="mini" id="cK" onchange="AdmSet.kindChanged()">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${k === ch.kind ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <div class="grid2"><div>${lbl('Цель')}${inp('cG', ch.goal, 'number')}</div>
           <div>${lbl('Бренд')}<select class="mini" id="cB">${[['', 'Любой'], ['wd', 'WeDrink'], ['db', 'DearBox']].map(([k, t]) => `<option value="${k}" ${k === ch.brand ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
@@ -378,6 +386,7 @@
           ${[['bonus', 'Бонусы'], ['gift', 'Подарок (QR-код для кассы)'], ['boost', 'Повышенный кэшбэк на время']].map(([k, t]) => `<option value="${k}" ${k === (ch.reward_type || 'bonus') ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <div id="rwBonus">${lbl('Сколько бонусов')}${inp('cR', ch.reward_bonus || 300, 'number')}</div>
         <div id="rwGift">${lbl('Какой подарок')}${inp('cRT', ch.reward_text, 'text', 'maxlength="80" placeholder="Топпинг в подарок"')}
+          ${lbl('Подарок на казахском')}${inp('cRTk', ch.reward_text_kk || '', 'text', 'maxlength="80" lang="kk" placeholder="Сыйлыққа топпинг"')}
           <p class="muted small" style="margin-top:6px">Клиент получит подарок с QR-кодом в «Мои подарки», кассир отсканирует его — подарок отметится выданным.</p></div>
         <div id="rwBoost" class="grid2"><div>${lbl('Кэшбэк, %')}${inp('cBP', ch.boost_percent || 15, 'number')}</div><div>${lbl('На сколько дней')}${inp('cBD', ch.boost_days || 3, 'number')}</div></div>
         ${lbl('Цвет карточки')}<div style="display:flex;gap:8px">${COLORS.map(c => `<button class="colorbtn ${c === ch.color ? 'on' : ''}" style="background:${c}" onclick="AdmSet.pickColor(this)" data-c="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>
@@ -403,6 +412,7 @@
       const color = ($('.colorbtn.on') || {}).dataset ? $('.colorbtn.on').dataset.c : COLORS[0];
       const body = { title: val('cT'), emoji: val('cE') || '🔥', description: val('cD'), kind: val('cK'), brand: val('cB'), goal: num('cG'),
         reward_type: val('cRType'), reward_bonus: val('cRType') === 'bonus' ? num('cR') : 0, reward_text: val('cRType') === 'gift' ? val('cRT') : '',
+        title_kk: val('cTk'), description_kk: val('cDk'), reward_text_kk: val('cRType') === 'gift' ? val('cRTk') : '',
         boost_percent: val('cRType') === 'boost' ? num('cBP') : 0, boost_days: val('cRType') === 'boost' ? num('cBD') : 0,
         starts_on: val('cS'), ends_on: val('cF'), color, active: $('#cOn').classList.contains('on') };
       try { await api(id ? '/admin/challenges/' + id : '/admin/challenges', { method: id ? 'PUT' : 'POST', body }); Staff.close(); toast('Челлендж сохранён'); await AdmSettings.render(shell); }

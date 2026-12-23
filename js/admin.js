@@ -402,6 +402,7 @@
       modal(`<h3>${key === 'all' ? 'Сообщение всем участникам клуба' : `Сообщение группе «${esc(g.title)}»`}</h3>
         <p class="muted small">Придёт гостю в «Сообщения от клуба» (со значком +1), а ещё в Telegram и push — у кого они включены. Обычная рассылка — только гостям, согласившимся на акции и новинки; одному гостю — не больше ${GR.per_week} рассылок в неделю.</p>
         <textarea class="mini" id="bcT" maxlength="1000" rows="5" placeholder="Например: Новый вкус манго в WeDrink — приходите попробовать!"></textarea>
+        <textarea class="mini" id="bcTk" maxlength="1000" rows="4" lang="kk" style="margin-top:8px" placeholder="То же на казахском (необязательно) — для гостей, у которых клуб на казахском"></textarea>
         <label class="check-row" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;line-height:1.4">
           <input type="checkbox" id="bcImp" style="width:20px;height:20px;flex:none;margin-top:1px" onchange="Adm.resetPlan('${key}')">
           <span><b>Важное сообщение о работе клуба</b> — получат все, даже без согласия на акции, и лимит не тратится. Только для изменения правил, закрытия, сбоев и переноса часов работы. Акции и новинки так отправлять нельзя — это запрещает закон о рекламе.</span></label>
@@ -436,7 +437,7 @@
       try {
         const imp = $('#bcImp').checked;
         if (imp && !confirm('Отправить как ВАЖНОЕ сообщение всем, включая тех, кто не согласился на акции? Рекламу так отправлять нельзя.')) { b.disabled = false; return; }
-        const r = await api('/admin/broadcast', { method: 'POST', body: { group: key, text: $('#bcT').value.trim(), send: true, important: imp } });
+        const r = await api('/admin/broadcast', { method: 'POST', body: { group: key, text: $('#bcT').value.trim(), send: true, important: imp, text_kk: $('#bcTk').value.trim() } });
         Staff.close(); toast(`Отправлено: ${fmt(r.will_get)} гостям`); customers().catch(fail);
       } catch (e) { $('#bcErr').textContent = e.message; b.disabled = false; }
     },

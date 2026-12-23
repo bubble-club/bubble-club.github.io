@@ -117,3 +117,16 @@ nav.tabbar .i { opacity: .7; transition: opacity .2s var(--ease), transform .28s
 .pearls { position: absolute !important; inset: 0; overflow: hidden; pointer-events: none; z-index: 0 !important; } .pearls i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c) 55%, #fff) 0, var(--c) 55%); }
 @media (max-width: 350px) { .hero.lvl-card .bal { font-size: 48px; } .hero.lvl-card .bal.d5 { font-size: 44px; } .hero.lvl-card .bal.d6 { font-size: 38px; } .hero.lvl-card .bal small { font-size: 17px; } .trow { font-size: 13px; }
   .lv { grid-template-columns: 52px 1fr auto; padding-right: 12px; } .lv .pm { width: 52px; height: 52px; } .lv .fr span { display: none; } }
+
+/* ---------- Язык ---------- */
+.lang { display: inline-flex; flex: none; background: var(--soft); border-radius: var(--r); padding: 3px; }
+.lang button { border: 0; background: none; height: 38px; padding: 0 12px; border-radius: var(--r-sm); font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.lang button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+/* на экране входа — справа от логотипа, логотип остаётся первым в .auth (по нему newyear.css узнаёт этот экран) */
+.auth .lang-top { display: flex; justify-content: flex-end; height: 44px; margin: -62px 0 18px; }
+.lang-row { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+/* подписи вкладок по-казахски длиннее («Тапсырыстар»): на узком экране мельче, чтобы не слипались */
+@media (max-width: 400px) { :lang(kk) > body nav.tabbar button { font-size: clamp(9px, 2.72vw, 11px); letter-spacing: -.025em; } }
+/* на главной — рядом с колокольчиком */
+.top .acts { display: flex; gap: 8px; flex: none; }
+.lang-btn { padding: 0; font-size: 14px; font-weight: 600; color: var(--ink); }

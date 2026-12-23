@@ -1,7 +1,7 @@
 // Service Worker: сохраняет приложение на телефоне, чтобы оно открывалось быстро и без интернета.
 // При изменении файлов увеличьте номер версии — у клиентов подтянется новая версия.
-const CACHE = 'club-v101';
-const FILES = ['./', './index.html', './manifest.json', './css/app.css', './css/live.css', './css/newyear.css', './js/config.js', './js/newyear.js', './js/vendor/qrcode.js', './js/data.js', './js/legal.js', './js/motion.js', './js/glass.js', './js/a11y.js', './js/start.js', './js/app.js', './icons/icon-192.png', './icons/icon-512.png',
+const CACHE = 'club-v102';
+const FILES = ['./', './index.html', './manifest.json', './css/app.css', './css/live.css', './css/newyear.css', './js/config.js', './js/newyear.js', './js/vendor/qrcode.js', './js/data.js', './js/legal.js', './js/motion.js', './js/glass.js', './js/a11y.js', './js/i18n.js', './js/kk.js', './js/start.js', './js/app.js', './icons/icon-192.png', './icons/icon-512.png',
   './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/favicon-64.png', './img/splash/cup.webp', './img/ny/garland.svg', './img/ny/snow.svg', './img/ny/drift.svg', './img/ny/cap.svg', './img/ny/flake.svg',
   './img/levels/1.webp', './img/levels/2.webp', './img/levels/3.webp', './img/levels/4.webp', './img/levels/5.webp',
   './img/top/wave.svg', './img/top/bubbles.svg', './img/pearl.svg', './img/nav/home.png', './img/nav/menu.png', './img/nav/levels.png', './img/nav/history.png', './img/nav/profile.png'];
