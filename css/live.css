@@ -98,8 +98,12 @@ h2 { margin-top: 32px; }
 .list .mon { font-size: 13px; font-weight: 500; color: var(--ink-2); padding: 16px 0 4px; }
 
 /* нижнее меню — плашка из стекла, под открытой вкладкой капля. Преломление у края и выпуклость под каплей делает js/glass.js */
-.app.with-nav { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
-nav.tabbar { bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 406px; height: 64px; padding: 4px; border: 0; border-radius: 32px; touch-action: none; user-select: none; -webkit-user-select: none;
+/* --nav-b — от меню до низа экрана. На iPhone (touch-callout знает только он) отступ под полоску «домой» 34px слишком большой: хватает 20px, как у приложений Apple.
+   На Android отступ не урезать: там под ним бывают кнопки системы */
+:root { --nav-b: calc(12px + env(safe-area-inset-bottom)); }
+@supports (-webkit-touch-callout: none) { :root { --nav-b: min(12px + env(safe-area-inset-bottom), 20px); } }
+.app.with-nav { padding-bottom: calc(96px + var(--nav-b)); } .app.with-nav ~ .toast { bottom: calc(84px + var(--nav-b)); }
+nav.tabbar { bottom: var(--nav-b); width: calc(100% - 24px); max-width: 406px; height: 64px; padding: 4px; border: 0; border-radius: 32px; touch-action: none; user-select: none; -webkit-user-select: none;
   background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 10px 28px -6px rgba(18, 40, 36, .28); }
 nav.tabbar .pane { position: absolute; inset: 0; border-radius: 32px; overflow: hidden; pointer-events: none; background: linear-gradient(rgba(255, 255, 255, .66), rgba(255, 255, 255, .5)); -webkit-backdrop-filter: blur(14px) saturate(1.8); backdrop-filter: blur(14px) saturate(1.8); }
 nav.tabbar.up .pane { top: -20px; border-radius: 0; }   /* 20px — запас под выпуклость, TOP в js/glass.js; форму задаёт clip-path */
