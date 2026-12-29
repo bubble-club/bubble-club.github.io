@@ -53,7 +53,7 @@
   }
 
   function home() {
-    client = null; view = 'home';
+    client = null; palChecks = []; view = 'home';
     shell(`
       <button class="btn brand huge" onclick="K.scan()">${Staff.ic('camera')}Сканировать QR клиента</button>
       <div class="field"><label>или код клиента / номер телефона</label>
@@ -65,6 +65,7 @@
         <b>Гость не в клубе?</b>
         <p style="margin-top:6px">Скажите: «Присоединяйтесь к нашему клубу Bubble Club и получайте ${fmt(CFG.welcome_bonus || 200)} ₸, которые сразу можете потратить${brand === 'db' ? ' — прямо на этот заказ' : ' в DearBox рядом'}! Это бесплатно и за минуту — наведите камеру»</p>
         <button class="btn main" style="margin-top:12px" onclick="K.join()">Показать QR для вступления</button></div>`);
+    window.scrollTo(0, 0);
   }
 
   function gifts() {
@@ -108,7 +109,14 @@
     if (/^GF/i.test(who)) return K.gift(who);                  // отсканировали подарок
     const err = $('#err');
     if (err) { err.style.color = 'var(--muted)'; err.textContent = 'Ищем клиента…'; }
-    try { client = await api('/admin/customers/' + encodeURIComponent(who)); client.lookup = who; showClient(); }
+    const previous = client, from = view;
+    try {
+      const guest = await api('/admin/customers/' + encodeURIComponent(who));
+      if (client !== previous || view !== from) return;
+      client = guest; client.lookup = who; palChecks = [];
+      showClient();
+      window.scrollTo(0, 0);
+    }
     catch (e) { const er = $('#err'); if (er) { er.style.color = ''; er.textContent = e.message; } else toast(e.message); }
   }
 
@@ -116,7 +124,11 @@
     view = 'home';
     const c = client;
     shell(`
-      <div class="card next" style="margin-top:16px">
+      <button class="btn brand" style="margin-top:12px" onclick="K.home()">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        Назад к сканеру
+      </button>
+      <div class="card next" style="margin-top:10px">
         <div class="chest pet-box"><img src="${esc(Staff.pet(c.level))}" alt=""></div>
         <div class="grow"><b>${esc(c.name || 'Клиент клуба')}</b>${c.employee ? ' <span class="badge new">Сотрудник клуба</span>' : ''}<p>${esc(c.phone)} · уровень ${c.level.n} · кэшбэк <b style="color:var(--wd)">${c.cashback}%</b></p></div>
       </div>
@@ -225,9 +237,12 @@
     after() { client ? K.find2() : K.tab(view); },
     // Paloma: открытые чеки точки этого бренда → кассир выбирает чек клиента
     async palList() {
-      modal(`<h3>Открытые чеки · ${esc(bn(brand))}</h3><div class="empty">Загружаем чеки из Paloma…</div>`);
-      try { palChecks = await api('/admin/paloma/open-checks?brand=' + brand); }
-      catch (e) { Staff.close(); toast(e.message); return; }
+      const loading = modal(`<h3>Открытые чеки · ${esc(bn(brand))}</h3><div class="empty">Загружаем чеки из Paloma…</div>`);
+      try {
+        const checks = await api('/admin/paloma/open-checks?brand=' + brand);
+        if (!loading.isConnected) return;
+        palChecks = checks;
+      } catch (e) { if (loading.isConnected) { Staff.close(); toast(e.message); } return; }
       // Каждый чек — карточка с явной кнопкой: раньше строки списка не выглядели нажимаемыми (отзыв 15.12.2026)
       modal(`<h3>Открытые чеки · ${esc(bn(brand))}</h3>
         ${palChecks.length ? `<p class="muted small" style="margin-top:4px">Найдите чек этого клиента — сверьте номер, сумму и напитки — и нажмите на него.</p>` : ''}
@@ -241,6 +256,7 @@
           ${c.linked && !c.linked.bonus ? `<button class="btn ghost" style="margin-top:8px" onclick="event.stopPropagation();K.palUnlink(${i})">Отвязать — привязали не того гостя</button>` : ''}</div>`).join('')
         : '<div class="empty">Открытых чеков нет. Пробейте заказ в Paloma и нажмите «Обновить».</div>'}</div>
         <button class="btn ghost" style="margin-top:12px" onclick="K.palList()">Обновить</button>`);
+      return true;
     },
     async palUnlink(i) {
       const c = palChecks[i];
@@ -277,9 +293,16 @@
       }
       busy = true;
       const done = waitBtn(btn, 'Привязываем чек…');
+      const guest = client, point = brand;
       try {
         const r = await api('/admin/paloma/link', { method: 'POST', body: { order_id: c.id, conn: c.conn || null, client: client.by_qr ? client.qr_grant : client.lookup, bonus, seen_total: c.total } });
-        modal(`<div style="text-align:center"><div style="font-size:64px">✅</div><h3>Чек ${esc(r.number || r.order_id)} привязан</h3>
+        if (guest !== client || point !== brand) {
+          toast(`Проверьте чек ${c.number || c.id} в Paloma перед оплатой.`);
+          return;
+        }
+        // В чеке уже могут быть удержаны бонусы, даже если сейчас ввели 0.
+        const autoReturn = bonus === 0 && r.bonus === 0 && !r.unconfirmed && !r.discount && !r.auto_discount;
+        const result = modal(`<div style="text-align:center"><div style="font-size:64px">✅</div><h3>Чек ${esc(r.number || r.order_id)} привязан</h3>
           ${r.unconfirmed ? `<div class="gift-box" style="background:#FFF6DA">⚠️ Paloma не ответила, записаны ли бонусы (${fmt(r.bonus)}) в чек.
             Откройте чек в Paloma: если оплаты бонусами там нет — примите полную сумму. Бонусы вернутся клиенту сами, когда чек закроют.</div>`
           : r.discount ? `<div class="gift-box" style="background:#FFF6DA;text-align:left">
@@ -289,8 +312,17 @@
               <span class="muted small">Бонусы уже списаны. Если скидку не сделать — клуб вернёт их клиенту, когда чек закроют.</span></div>`
           : r.bonus ? `<div class="gift-box" style="background:#E3F5F2">Оплачено бонусами: <b>${fmt(r.bonus)}</b><br>Осталось оплатить в Paloma: <b>${fmt(r.due)} ₸</b></div>` : ''}
           <p class="muted small" style="margin-top:10px">Закройте чек в Paloma — кэшбэк клиенту начислится сам.</p>
+          ${autoReturn ? '<p role="status">Возврат к сканеру через 2 секунды</p>' : ''}
           <button class="btn main" style="margin-top:16px" onclick="Staff.close();K.home()">Следующий клиент</button></div>`);
+        if (autoReturn) {
+          // Закрытие по фону тоже завершает работу с гостем. Старый таймер не трогает новый экран.
+          result.addEventListener('click', e => { if (e.target === result) home(); });
+          setTimeout(() => {
+            if (result.isConnected && client === guest && brand === point) K.tab('home');
+          }, 2000);
+        }
       } catch (e) {
+        if (guest !== client || point !== brand) { toast(e.message); return; }
         const er = $('#palErr'); if (er) er.textContent = e.message; else toast(e.message);
         // Чек изменился в Paloma после загрузки списка (17.12.2026) — одна кнопка: заново загрузить этот чек со свежей суммой
         const fx = $('#palFix');
@@ -299,7 +331,7 @@
     },
     async palRefresh(id) {
       id = decodeURIComponent(id);
-      await K.palList();
+      if (!await K.palList()) return;
       const i = palChecks.findIndex(x => x.id === id);
       if (i >= 0) K.palPick(i); else toast('Этого чека больше нет среди открытых — его закрыли или отменили');
     },
