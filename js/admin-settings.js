@@ -98,8 +98,13 @@
         <b style="color:${c.connected ? 'var(--ok)' : 'var(--bad)'}">${c.connected ? 'подключён' : 'отключён'}</b></div>
       ${c.locations.map(l => `<div class="r"><div class="grow">${esc(l.name)}<div class="w">точка</div></div>
         <b style="color:${l.brand ? 'var(--' + l.brand + ')' : 'var(--bad)'}">${B[l.brand || '']}</b></div>`).join('')}
-      ${c.connected ? yes(c.open_checks, 'Кассир выбирает открытый чек') + yes(c.bonus_payments, 'Оплата бонусами прямо в чек')
-        + (c.bonus_payments ? '' : '<div class="r"><div class="grow">Тратить бонусы<div class="w">пока Paloma не включила оплату в чек — кассир делает скидку на сумму бонусов</div></div><b style="color:var(--ok)">скидкой</b></div>')
+      ${c.connected ? yes(c.open_checks, 'Кассир выбирает открытый чек') + yes(c.auto_discount, 'Автоматическая скидка за бонусы')
+        + `<div class="r"><div class="grow">Списание бонусов<div class="w">${c.auto_discount
+          ? 'Клуб уменьшает итог чека до первой оплаты.'
+          : c.discount_available === undefined ? 'Для проверки обновите сервер клуба.'
+          : !c.discount_available ? 'Paloma пока не подтвердила доступ к скидкам для этого кабинета.'
+          : 'Владельцу нужно разрешить скидки в Paloma.'}</div></div><b>${c.auto_discount ? 'автоматически' : 'вручную'}</b></div>`
+        + (c.discount_available && !c.discount_granted ? `<button class="btn brand" onclick="AdmSet.palConnect(${c.id}, true)">Разрешить скидки в Paloma</button>` : '')
         + `<div class="r"><div class="grow">Последняя сверка чеков</div><b>${c.synced_at ? Staff.when(c.synced_at) : '—'}</b></div>` : ''}</div>
       ${c.last_error ? `<p class="small" style="color:var(--bad);margin-top:6px">${esc(c.last_error)}</p>` : ''}
       ${c.sales_error ? `<p class="small" style="color:var(--bad);margin-top:6px">Отчёт о продажах: ${esc(c.sales_error)}</p>` : c.sales_at ? `<p class="muted small" style="margin-top:6px">Отчёт о продажах обновлён: ${Staff.when ? Staff.when(c.sales_at) : esc(c.sales_at)}</p>` : ''}
@@ -114,7 +119,8 @@
       <div class="list" style="margin-top:12px">${yes(PAL.webhooks, 'Мгновенные уведомления (вебхук)')}</div>
       ${live.some(c => c.locations.some(l => !l.brand)) ? '<p class="small" style="color:var(--bad);margin-top:6px">Отметьте бренд каждой точки — иначе её чеки не учитываются.</p>' : ''}
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        ${live.length ? `<button class="chipbtn" onclick="AdmSet.palBrands()">Бренды точек</button>
+        ${live.length ? `<button class="chipbtn" onclick="AdmSet.palBrands(true)">Проверить доступ</button>
+        <button class="chipbtn" onclick="AdmSet.palBrands()">Бренды точек</button>
         <button class="chipbtn" onclick="AdmSet.palSync()">Сверить сейчас</button>
         ${PAL.sandbox ? '<button class="chipbtn" onclick="AdmSet.sbNew()">🧪 Тестовый чек</button>' : ''}` : ''}
         <button class="chipbtn" onclick="AdmSet.palConnect()">+ Подключить ещё кабинет</button></div>
@@ -448,17 +454,18 @@
       const menu = AdmSet._menu.base; menu[AdmSet._menu.brand] = cats;
       await save({ menu });
     },
-    async palConnect(id) {
+    async palConnect(id, discounts = false) {
       try {
-        const r = await api('/admin/paloma/connect', { method: 'POST', body: id ? { id } : {} });
+        const r = await api('/admin/paloma/connect', { method: 'POST', body: { id: id || null, discounts } });
         // Экран согласия Paloma — в новой вкладке; после «Разрешить» вернуться сюда и обновить
         window.open(r.url, '_blank', 'noopener');
         toast('Откройте вкладку Paloma и нажмите «Разрешить», затем обновите эту страницу');
       } catch (e) { toast(e.message); }
     },
-    async palBrands() {
+    async palBrands(checkOnly = false) {
       try { PAL = await api('/admin/paloma/refresh', { method: 'POST' }); view(); }    // точки — свежие из Paloma
       catch (e) { toast(e.message); return; }
+      if (checkOnly) { toast("Доступ Paloma обновлён"); return; }
       const live = (PAL.connections || []).filter(c => c.connected);
       if (!live.some(c => c.locations.length)) { toast('В Paloma пока нет точек — создайте заведение в кабинете Paloma'); return; }
       const opt = v => [['', 'не отмечено'], ['wd', 'WeDrink'], ['db', 'DearBox']]
