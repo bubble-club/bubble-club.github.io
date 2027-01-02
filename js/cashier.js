@@ -9,6 +9,65 @@
   let PAL = null;             // подключение Paloma: можно ли выбрать открытый чек
   let palChecks = [];
   let busy = false;           // запрос «Провести» / «Привязать чек» уже отправлен
+  function watchDiscount(i, expected) {
+    const c = palChecks[i], link = c.linked;
+    const panel = modal(`<h3>Чек ${esc(c.number || c.id)} · скидка ${fmt(link.bonus)} ₸</h3>
+      <div class="gift-box" role="status" aria-live="polite"></div>
+      <button class="btn main" data-verify>Проверить перед оплатой</button>
+      <button class="btn ghost" data-undo onclick="K.palUndo(${i}, this)">Снять скидку и вернуть бонусы</button>
+      <button class="btn ghost" onclick="Staff.close();K.home()">Следующий клиент</button>`);
+    const box = panel.querySelector('[role=status]'), button = panel.querySelector('[data-verify]');
+    const undo = panel.querySelector('[data-undo]');
+    const active = () => panel.isConnected && palChecks[i] === c && c.linked === link;
+    let timer, until = Date.now() + 120000;
+    function show(message, ok = false) {
+      box.style.background = ok ? '#E3F5F2' : '#FFF0DE';
+      box.innerHTML = message;
+    }
+    async function check(manual = false) {
+      if (!active() || button.disabled) return;
+      clearTimeout(timer);
+      if (manual) until = Date.now() + 120000;
+      if (Date.now() >= until) {
+        show('Данные устарели. Проверьте чек перед оплатой.');
+        return;
+      }
+      if (document.hidden && !manual) {
+        show('Проверьте чек перед оплатой.');
+        timer = setTimeout(check, 2000);
+        return;
+      }
+      button.disabled = true;
+      if (manual || !box.textContent) show('Проверяем скидку в Paloma…');
+      const slow = setTimeout(() => show('Ответ задерживается. Не принимайте оплату до сверки.'), 1000);
+      let r;
+      try {
+        r = await api('/admin/paloma/discount-status', { method: 'POST',
+          body: { order_id: c.id, conn: c.conn, reference: link.reference } });
+      } catch (_) { r = { state: 'unknown' }; }
+      clearTimeout(slow);
+      if (!active()) return;
+      button.disabled = false;
+      if (r.state === 'finished' || r.state === 'payment') {
+        show('Чек закрыт, отменён или уже оплачивается. Сверьте итог в Paloma. Не принимайте оплату повторно.');
+        button.hidden = undo.hidden = true;
+        return;
+      }
+      if (r.state === 'changed') {
+        show('<b>Стоп! Скидка исчезла или изменилась.</b><br>Не принимайте оплату и не дублируйте скидку вручную. Сверьте чек в Paloma. Если скидки нет, снимите её в клубе и верните бонусы.');
+        return;
+      } else if (r.state === 'confirmed' && r.bonus === link.bonus && Number.isInteger(r.due) && r.due >= 0) {
+        if (expected == null) expected = r.due;
+        if (expected !== r.due) show('<b>Сумма чека изменилась.</b> Не принимайте оплату. Заново откройте чек и сверьте позиции.');
+        else show(`Paloma подтверждает скидку ${fmt(r.bonus)} ₸
+          <div style="font-size:26px;font-weight:800">К оплате ${fmt(r.due)} ₸</div>
+          Принимайте оплату только при совпадении суммы на терминале. Не добавляйте скидку вручную.`, true);
+      } else show('<b>Скидка не подтверждена.</b> Не принимайте оплату. Проверьте снова, не повторяйте скидку вручную.');
+      timer = setTimeout(check, 4000);
+    }
+    button.onclick = () => check(true);
+    check();
+  }
   // Названия брендов и выключенный бренд — из настроек владельца (/config)
   let BR = { wd: { name: 'WeDrink', on: true }, db: { name: 'DearBox', on: true } };
   const bn = b => (BR[b] && BR[b].name) || (b === 'wd' ? 'WeDrink' : 'DearBox');
@@ -253,7 +312,8 @@
           <div class="muted small" style="margin-top:4px">${when(c.opened)} · ${esc(c.lines.join(', ')) || 'без позиций'}</div>
           ${c.linked ? `<div class="bonus-note" style="background:#FFF6DA;margin-top:10px"><span>Уже привязан: <b>${esc(c.linked.name)}</b> ${esc(c.linked.phone)}${c.linked.bonus ? ` · удержано ${fmt(c.linked.bonus)} ${bonusov(c.linked.bonus)}` : ''}</span></div>` : ''}
           ${c.linked?.bonus ? (c.linked.reference ? `
-            ${c.linked.discount_state !== 'applied' ? '<p class="small">Проверьте итог в Paloma. Не делайте скидку повторно.</p>' : ''}
+            ${c.linked.discount_state === 'missing' ? '<p class="small">Скидка исчезла или изменилась. Не принимайте оплату.</p>' : ''}
+            <button class="btn main" onclick="event.stopPropagation();K.palPick(${i})">Проверить перед оплатой</button>
             <button class="btn ghost" style="margin-top:8px" onclick="event.stopPropagation();K.palUndo(${i}, this)">Снять скидку и вернуть бонусы</button>` : '')
           : `<button class="btn main" style="margin-top:10px" onclick="event.stopPropagation();K.palPick(${i})">Выбрать этот чек</button>`}
           ${c.linked && !c.linked.bonus ? `<button class="btn ghost" style="margin-top:8px" onclick="event.stopPropagation();K.palUnlink(${i})">Отвязать — привязали не того гостя</button>` : ''}</div>`).join('')
@@ -300,6 +360,7 @@
     },
     palPick(i) {
       const c = palChecks[i];
+      if (c.linked?.bonus && c.linked.reference) return watchDiscount(i);
       if (c.linked?.bonus) { toast('Бонусы уже удержаны. Проверьте чек в Paloma.'); return; }
       const max = K.palMax(c);
       const blocked = !client.by_qr ? 'Для списания отсканируйте QR гостя.'
@@ -334,7 +395,10 @@
           toast(`Проверьте чек ${c.number || c.id} в Paloma перед оплатой.`);
           return;
         }
-        if (r.reference) c.linked = { name: r.customer || 'Клиент клуба', reference: r.reference, bonus: r.bonus };
+        if (r.reference) {
+          c.linked = { name: r.customer || 'Клиент клуба', reference: r.reference, bonus: r.bonus };
+          return watchDiscount(i, r.due);
+        }
         // В чеке уже могут быть удержаны бонусы, даже если сейчас ввели 0.
         const autoReturn = bonus === 0 && r.bonus === 0 && !r.unconfirmed && !r.discount && !r.auto_discount;
         const result = modal(`<div style="text-align:center"><h3>Чек ${esc(r.number || r.order_id)} · ${r.unconfirmed ? 'проверьте скидку' : 'привязан'}</h3>
@@ -345,9 +409,7 @@
               <div style="font-size:30px;font-weight:800;margin:6px 0">−${fmt(r.discount)} ₸</div>
               Затем примите оплату: <b>${fmt(r.due)} ₸</b><br>
               <span class="muted small">Бонусы уже списаны. Если скидку не сделать — клуб вернёт их клиенту, когда чек закроют.</span></div>`
-          : r.auto_discount ? `<div class="gift-box" style="background:#E3F5F2">Скидка ${fmt(r.bonus)} ₸ уже в Paloma
-              <div style="font-size:26px;font-weight:800;margin-top:6px">К оплате ${fmt(r.due)} ₸</div></div>
-              <button class="btn ghost" onclick="K.palUndo(${i}, this)">Снять скидку и вернуть бонусы</button>` : ''}
+          : ''}
           ${r.unconfirmed ? '' : '<p class="muted small" style="margin-top:10px">Закройте чек в Paloma. Клуб начислит кэшбэк после закрытия.</p>'}
           ${autoReturn ? '<p role="status">Возврат к сканеру через 2 секунды</p>' : ''}
           <button class="btn main" style="margin-top:16px" onclick="Staff.close();K.home()">Следующий клиент</button></div>`);
